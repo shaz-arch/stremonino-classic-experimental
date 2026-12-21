@@ -1,4 +1,4 @@
-# Stremonino Web — experimental 0.6
+# Stremonino Web — experimental 0.7
 
 Independent browser-based catalogue prototype, built from scratch in HTML/CSS/ES5-compatible JavaScript. No package manager, runtime framework or Android build. Modern reference reviewed read-only: Theme.kt, Shell.kt, Screens.kt, HomeModel.kt and Posters.kt. Warm black/cream/amber, focused title band, horizontal poster shelves, TV rail, limited image sizes and delayed metadata/backdrop fetch.
 
@@ -91,3 +91,10 @@ Settings > Stremio account > sign in with Stremio email/password. Direct browser
 Available streams automatically resolves installed providers for movie IMDb IDs and episode IDs; counts returned, web-ready and unsupported results and distinguishes unmatched IDs from network/CORS failures. Native direct HTTPS playback, subtitles and local watch progress retained. Torrent, external-only, HTTP, custom-header and explicitly non-web-ready streams are not played. Provider-specific ID mapping, custom header support, credential persistence, next-gen catalogue/row mapping, social login and server-side integration deferred. Some provider URLs may not support direct browser requests, and /manifest.json with query strings is not supported. No original Android changes.
 
 Verification: node tests/account-media.test.js uses synthetic credentials/endpoints and tests login, addonCollectionGet, catalogue-only/unsupported descriptors, movie and episode lookup, subtitles, filtering, separation of Stremio auth key from provider requests, zero credential storage, and clearing imported providers on disconnect. Actual account login/installed provider responses and native media require owner test; not claimed verified. API contract based on Stremio's published stremio-api-client README (https://github.com/Stremio/stremio-api-client) and existing app's account/stream architecture.
+
+
+## Stage 7 (0.7): QR account link
+
+Settings > Stremio account > Sign in with QR code. Direct HTTPS GET to link.stremio.com/api/v2/create?type=Create; display returned Stremio-only HTTPS approval URL as a locally rendered QR (vendored MIT QR encoder, license included), and poll read?type=Read&code=… every three seconds. On approval, reuse the in-memory Stremio session key and read installed add-ons as before. No relay, third-party QR generator, saved credentials, or account changes. Polling is sequential, capped locally at 4.5 minutes, and cancelled if the user cancels or leaves Settings. On expiration/request failure, generate another code or use email/password. The code is transient; do not share a screenshot containing it. Direct browser CORS and Stremio service availability are required. Pairing endpoints are based on documented community use (https://github.com/NuvioMedia/NuvioMobile/issues/2596), not a published stability guarantee. Phone authentication is handled by Stremio. Existing provider and playback logic unchanged.
+
+Verification: node tests/account-media.test.js and node tests/qr-account.test.js pass; simulated QR generation, pending polling, approval, add-on import, cancellation, unsafe-link rejection, and existing password flow. Actual phone approval and VIDAA browser compatibility remain to test.
