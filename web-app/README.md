@@ -1,4 +1,4 @@
-# Stremonino Web — stage 3.3 (0.2)
+# Stremonino Web — experimental 0.5
 
 Independent browser-based catalogue prototype, built from scratch in HTML/CSS/ES5-compatible JavaScript. No package manager, runtime framework or Android build. Modern reference reviewed read-only: Theme.kt, Shell.kt, Screens.kt, HomeModel.kt and Posters.kt. Warm black/cream/amber, focused title band, horizontal poster shelves, TV rail, limited image sizes and delayed metadata/backdrop fetch.
 
@@ -65,3 +65,16 @@ Provider contract: a user-authorised, credential-free HTTPS URL ending in /manif
 Built-in synthetic demo series has two chapters and two available sources (90 s AAC MP4 and native HLS). Safe end-to-end test, entirely separate from real catalogue titles; test clips tab additionally retains six codec checks and does not write history. Settings > Open demo series > select MP4, play 15–25 s, Back twice, select Continue watching card, choose source, check resume; Next episode opens Chapter 2 sources. For real films and series, open Playback sources, connect a compatible provider via Source settings, select web-ready stream, use filters and captions. A successful provider request is not a guarantee of playback; exact browser CORS, media serving, subtitles and codec compatibility depend on provider.
 
 Verification: JS syntax checks and a mocked provider adapter test passed (manifest, encoded episode URL, direct-stream filtering, subtitle mapping, local progress/completion, demo, username/password URL rejection). Desktop live preview loaded Settings, demo sources, played 720p clip, created a Continue watching card at 0:12, reopened saved chapter with resume hint, switched to Chapter 2 sources. Exact resume seek did not succeed on desktop (same lab host seek range issue as v0.3); final guard retains saved progress when seek fails until playback reaches the saved position or user explicitly restarts. Actual provider endpoint and physical VIDAA 0.4 tests pending; no provider preconfigured.
+
+
+## Stage 4 physical validation — 21 December 2026
+
+Owner reported all v0.4 testing clear and working on the Hisense. This is a user-reported acceptance of the tested block, not independent verification of every provider, resume seek or codec combination.
+
+## Stage 5 (0.5): Modern TV visual port
+
+Read-only design reference: Android Modern main at f0f3cc63e807956da4911413e433f76c6a78b445; Theme.kt, Design.kt, Shell.kt, Screens.kt, Posters.kt, TitleScreen.kt, SearchScreen.kt, OwnPlayer.kt, Playback.kt, SetupScreens.kt and QueueScreen.kt. Experimental web adaptation: warm black/cream/amber palette, compact expanding rail without layout reflow, fixed selected-title band, focus-pinned poster rows with year/rating, landscape episode artwork, dedicated title backdrop and action area, source drawer, warm settings and amber player controls. Self-hosted Latin-subset Inter and Space Grotesk WOFF fonts include their OFL licenses; system mono fallback rather than the Android JetBrains Mono. Retains the tested paged episode grid instead of Android scrolling. This is a browser adaptation, not a pixel-exact Android copy. No new trailers, account sync, Taste Labs or additional provider features in this visual block.
+
+Catalogue and media contracts, storage keys, authorised provider handling, native playback engine, subtitles and progress logic are preserved. No credentials added, no original Android repo changes, no experimental APK changes. Media adapter unchanged. Remote focus and scroll layout changed to match the Modern shell.
+
+Desktop browser preview: live catalogue and artwork, directional focus from Films to Shows, title details, six episode thumbnails, Down from episode 1 to episode 5, source drawer, synthetic 720p MP4 playing at 1280×720 with a 90-second duration, one caption track and pause. Desktop test-source seek again did not land at target; native playback/seek code unchanged. Physical TV v0.5 retest required, especially rail expansion, catalogue scrolling, episode paging, keyboard and playback controls. Refresh the same public test URL and check WEB 0.5.
