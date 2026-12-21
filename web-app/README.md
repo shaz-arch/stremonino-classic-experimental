@@ -171,3 +171,30 @@ Android repositories are read-only.
 
 Tests: existing five plus tests/personal.test.js (lists, rating model, storage
 privacy, next episode, history). Actual VIDAA remote/account testing still needed.
+
+## Web 1.1 — release calendar and local taste modes
+
+Modern's Following and Calendar concepts now have a separate Web Calendar rail
+entry. Follow/unfollow up to 24 IMDb series from Title details; the local calendar
+fetches actual Cinemeta metadata, with at most three simultaneous requests.
+New episodes covers the previous 14 days including today; Coming soon covers
+the next 60 days. Select a dated episode to open its existing episode panel.
+Waiting films lists release dates for up to 24 IMDb films explicitly moved to
+the built-in Waiting Basket list; missing dates remain unknown. Metadata dates
+are not proof that a stream exists. No background polling, notification, automatic
+follow, availability probe, account write, or external recommendation service.
+The following list is local and stores only public IDs/title names.
+
+You > For you now offers Something new, Repeat (ratings >=8), and Big night
+(film matches with a modest public-rating boost), film/show and optional eight-year
+filters. New scoring contrasts high and low personal ratings, with genre overlap,
+animation separation and cast/director matches when present. Old ratings migrate
+without losing scores, but need re-saving on full detail to gain cast/director
+fields. Uses at most 160 already-loaded titles, not full TMDB/Gemini Taste Labs.
+No new secrets, dependencies, account changes or player changes.
+
+Seven test scripts pass, including new calendar-taste test for dates, bounds,
+duplicates, unknown dates, following persistence and taste modes. Desktop preview
+confirmed following Dexter: Resurrection, live metadata for two upcoming episodes,
+opening the correct S2E10 preview, and For you controls; physical VIDAA test pending.
+Original Android repositories unchanged.

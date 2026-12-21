@@ -353,3 +353,13 @@ footer{margin:0 36px;font-size:12px}
 #ratingStatus{color:var(--dim)}
 @media(max-width:800px){#basketTools,#youPanel{margin:8px 18px}.you-stats>div{min-width:95px}}
 @media(max-height:650px){.rail nav button,.rail #settingsOpen{height:36px}}
+
+/* Release calendar and lightweight taste modes. */
+#calendarTools{margin:8px 36px 12px}
+#calendarTools .basket-controls{margin-bottom:8px}
+#calendarTools .active,#tasteOptions .active{background:var(--amber);color:#1a1206}
+#calStatus,#tasteNote{flex:1;color:var(--dim);font-size:14px}
+#tasteOptions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px}
+#tasteOptions[hidden],#calendarTools[hidden]{display:none}
+@media(max-width:800px){#calendarTools{margin:8px 18px}}
+@media(max-height:650px){.rail nav button,.rail #settingsOpen{height:34px}.rail .brand{margin-bottom:10px}}
