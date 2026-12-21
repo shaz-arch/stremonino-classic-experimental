@@ -3,8 +3,6 @@ package app.stremiolite
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
-import android.content.res.Configuration
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -24,12 +22,25 @@ import androidx.media3.decoder.ffmpeg.FfmpegLibrary
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.ui.PlayerView
 
-/** Stage 1.1: a single native player with Modern's optional software audio extension. */
+/** Stage 1.2: a single native player with Modern's optional software audio extension. */
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 class ClassicPlayerActivity : Activity() {
     companion object {
+        private const val AUDIO_PREFS = "experimental_audio"
+        private fun prefs(context: Context) =
+            context.getSharedPreferences(AUDIO_PREFS, Context.MODE_PRIVATE)
+
+        fun softwareFirst(context: Context) = prefs(context).getBoolean("software_first", false)
+        fun toggleAudioMode(context: Context) {
+            prefs(context).edit().putBoolean("software_first", !softwareFirst(context)).apply()
+        }
+        fun audioMode(context: Context) = if (softwareFirst(context)) "Software first" else "Modern (native first)"
+        fun lastAudioCheck(context: Context) = prefs(context).getString("last_report", null)
+            ?: "No internal playback checked yet."
+
         fun request(context: Context, url: String, title: String, startAt: Long,
                     languages: List<String>): Intent =
             Intent(context, ClassicPlayerActivity::class.java)
@@ -50,6 +61,7 @@ class ClassicPlayerActivity : Activity() {
     private var ended = false
     private var failed = false
     private var lastAudioReport: String? = null
+    private var audioModeUsed = "Modern (native first)"
     private val tick = object : Runnable {
         override fun run() {
             saveResult()
@@ -84,30 +96,37 @@ class ClassicPlayerActivity : Activity() {
                 .setConnectTimeoutMs(15_000)
                 .setReadTimeoutMs(20_000)
                 .setUserAgent(Http.userAgent)
-            val isTv = (resources.configuration.uiMode and Configuration.UI_MODE_TYPE_MASK) ==
-                Configuration.UI_MODE_TYPE_TELEVISION || packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
-            // On phones prefer decoding compressed sound to PCM rather than relying on
-            // device-specific Dolby/DTS support. On TVs preserve hardware/passthrough priority.
+            audioModeUsed = audioMode(this)
             val renderers = DefaultRenderersFactory(this)
                 .setEnableDecoderFallback(true)
-                .setExtensionRendererMode(if (isTv) DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON
-                    else DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER)
+                .setExtensionRendererMode(if (softwareFirst(this)) DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER
+                    else DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
+            // Match Modern's selector setup before constructing the player.
+            val langs = intent.getStringArrayListExtra("languages").orEmpty()
+            val tracks = DefaultTrackSelector(this).apply {
+                parameters = buildUponParameters()
+                    .setPreferredAudioLanguages("en", "eng")
+                    .setPreferredTextLanguages(*langs.toTypedArray())
+                    .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, langs.isEmpty())
+                    .build()
+            }
             val p = ExoPlayer.Builder(this, renderers)
+                .setTrackSelector(tracks)
                 .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(this, http)))
                 .build()
             player = p
             view.player = p
-            val langs = intent.getStringArrayListExtra("languages").orEmpty()
-            p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
-                .setPreferredAudioLanguages("en", "eng")
-                .setPreferredTextLanguages(*langs.toTypedArray())
-                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, langs.isEmpty())
-                .build()
+            prefs(this).edit().putString("last_report", "Playback opened · $audioModeUsed · waiting for tracks").apply()
             p.addListener(object : MediaPlayer.Listener {
-                override fun onTracksChanged(tracks: Tracks) = describeAudio(tracks)
+                override fun onTracksChanged(tracks: Tracks) {
+                    if (started) describeAudio(tracks)
+                }
 
                 override fun onPlaybackStateChanged(state: Int) {
-                    if (state == MediaPlayer.STATE_READY) started = true
+                    if (state == MediaPlayer.STATE_READY) {
+                        started = true
+                        describeAudio(p.currentTracks)
+                    }
                     if (state == MediaPlayer.STATE_ENDED) {
                         ended = true
                         finish()
@@ -135,25 +154,35 @@ class ClassicPlayerActivity : Activity() {
     // Only report audio formats and decoder availability; never log stream URLs or account data.
     private fun describeAudio(tracks: Tracks) {
         val audio = tracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }
-        if (audio.isEmpty()) return
+        val count = audio.sumOf { it.length }
+        val supported = audio.sumOf { g -> (0 until g.length).count { g.isTrackSupported(it) } }
         val selected = audio.flatMap { g ->
             (0 until g.length).filter { g.isTrackSelected(it) }.map { g.getTrackFormat(it) }
         }
-        val formats = if (selected.isNotEmpty()) selected else audio.flatMap { g ->
-            (0 until g.length).map { g.getTrackFormat(it) }
-        }
-        val codecs = formats.map { f ->
-            listOfNotNull(f.sampleMimeType?.substringAfter('/') ?: "unknown",
-                f.channelCount.takeIf { it > 0 }?.let { "${it}ch" }).joinToString(" ")
-        }.distinct().joinToString(", ")
+        val formats = audio.flatMap { g ->
+            (0 until g.length).map { i ->
+                val f = g.getTrackFormat(i)
+                val format = listOfNotNull(f.sampleMimeType?.substringAfter('/') ?: "unknown",
+                    f.channelCount.takeIf { it > 0 }?.let { "${it}ch" },
+                    f.language?.takeIf { it.isNotBlank() }).joinToString(" ")
+                format + if (g.isTrackSelected(i)) " (selected)"
+                    else if (g.isTrackSupported(i)) " (supported)" else " (unsupported)"
+            }
+        }.distinct()
         val ffmpeg = if (runCatching { FfmpegLibrary.isAvailable() }.getOrDefault(false))
             "FFmpeg ready" else "FFmpeg unavailable"
-        val report = (if (selected.isEmpty()) "No audio selected: " else "Audio: ") +
-            codecs + " · " + ffmpeg
+        val summary = when {
+            count == 0 -> "No audio tracks detected"
+            selected.isEmpty() -> "No audio selected ($supported/$count supported)"
+            else -> "Audio selected ($supported/$count supported)"
+        }
+        val report = listOf(summary, audioModeUsed, ffmpeg,
+            formats.joinToString("\n").ifEmpty { "No audio formats reported" }).joinToString("\n")
         if (report == lastAudioReport) return
         lastAudioReport = report
+        prefs(this).edit().putString("last_report", report).apply()
         Log.i("ClassicPlayerAudio", report)
-        Toast.makeText(this, report, Toast.LENGTH_LONG).show()
+        Toast.makeText(this, "$summary · $ffmpeg", Toast.LENGTH_LONG).show()
     }
 
     private fun saveResult() {

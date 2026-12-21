@@ -2,7 +2,7 @@
 
 Private experimental playback project, based on [Stremonino](https://github.com/shaz-arch/stremio-lite-) at `f0f3cc63e807956da4911413e433f76c6a78b445`. Original Modern, Classic and Linux remain read-only for this project. Claude's original architecture and shared core are preserved.
 
-## Stage 1.1 – internal playback and audio compatibility
+## Stage 1.2 – internal playback and audio compatibility
 
 - APK package `app.stremiolite.experimental` and label **Stremonino Experimental**.
 - Minimum Android 5.1 (API 22); Media3 1.5.1 with plain Android PlayerView.
@@ -11,12 +11,12 @@ Private experimental playback project, based on [Stremonino](https://github.com/
 - Use **Test internal player (no sign-in)** on the sign-in page to play the bundled 20-second clip. The same test is available in Settings. It does not write watch history.
 - For normal playback after signing in, select **Internal (experimental)** in Settings → Player. Existing shared account synchronization still applies: use a test account for regression testing.
 - Manual external fallback is available from Settings; on an internal launch failure Classic tries VLC. Runtime errors use the existing retry path.
-- Stage 1.1 adds Modern's Jellyfin FFmpeg audio extension (1.5.0+1). Phones prefer the software audio extension when supported; TV devices retain platform renderer priority. Video decoding is unchanged. The player displays selected audio format and FFmpeg availability at track discovery.
+- Stage 1.1 adds Modern's Jellyfin FFmpeg audio extension (1.5.0+1). Stage 1.2 defaults to Modern's native-first renderer ordering and explicit track selector. Settings → Internal audio mode switches locally to Stage 1.1's software-first mode if needed. Settings → Last internal audio check reports detected/selected audio formats and extension availability, including no audio tracks detected. Video decoding is unchanged.
 - Stage 2 will add Modern's downloaded external subtitle preparation and alternatives. Manual audio/subtitle menus, timing, live format support, reconnection improvements and VIDAA are not included yet.
 
 ## Build / install
 
-GitHub Actions runs compatibility checks and creates a signed debug APK as a private downloadable artifact. Open the latest successful **Build Classic Experimental APK** action, download the artifact, unzip it, and sideload the APK.
+GitHub Actions runs compatibility checks and creates a signed debug APK. Successful main builds publish a private pre-release with the direct APK in Releases; the ZIP artifact remains available as a backup. Sign in to GitHub to download the private APK and sideload it.
 
 Local build (JDK 17, Android SDK 35):
 ```sh

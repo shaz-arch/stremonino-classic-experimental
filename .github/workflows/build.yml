@@ -35,3 +35,27 @@ jobs:
           name: stremonino-classic-experimental
           path: stremonino-classic-experimental.apk
           if-no-files-found: error
+
+  publish:
+    needs: build
+    if: github.repository == 'shaz-arch/stremonino-classic-experimental' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: stremonino-classic-experimental
+          path: release-apk
+      - name: Publish verified APK as a private pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="experimental-build-${GITHUB_RUN_NUMBER}"
+          test -s release-apk/stremonino-classic-experimental.apk
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release already exists; refusing to overwrite."
+            exit 1
+          fi
+          gh release create "$TAG" release-apk/stremonino-classic-experimental.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "Stremonino Classic Experimental — build $GITHUB_RUN_NUMBER" --notes "Verified experimental debug APK. Device testing pending. Uninstall only the experimental app first if Android rejects the update."
