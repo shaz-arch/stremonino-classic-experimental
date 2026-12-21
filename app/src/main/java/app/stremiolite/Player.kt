@@ -49,6 +49,9 @@ object Player {
         startAt: Long = 0,
         /** The subtitle saved as a file for VLC ("" = tried, none could be had); null = not yet. */
         subFile: String? = null,
+        /** Additional candidates and explicit Off apply to internal playback only. */
+        internalSubs: List<Sub> = subs,
+        subtitlesOff: Boolean = Settings.subtitleLanguage(activity).codes.isEmpty(),
     ) {
         // A locked profile's age limit: nothing over it (or not rated yet) plays.
         if (watch != null && !KidsGuard.allows(activity, watch.id)) {
@@ -57,7 +60,7 @@ object Player {
         }
         // A locked profile at bedtime, or with today's time used up: only with the parent PIN.
         if (KidsGuard.blockedNow(activity) != null) {
-            KidsGuard.checkTime(activity) { play(activity, url, title, subs, force, watch, startAt, subFile) }
+            KidsGuard.checkTime(activity) { play(activity, url, title, subs, force, watch, startAt, subFile, internalSubs, subtitlesOff) }
             return
         }
         // A YouTube video: VLC can't play those reliably, so a YouTube app does.
@@ -72,8 +75,10 @@ object Player {
         val uri = Uri.parse(url)
         val choice = force ?: Settings.player(activity).pkg
         if (choice == INTERNAL) {
+            val languageCodes = (listOfNotNull(internalSubs.firstOrNull()?.lang) +
+                Settings.subtitleLanguage(activity).codes).distinct()
             val request = ClassicPlayerActivity.request(activity, url, title, startAt,
-                Settings.subtitleLanguage(activity).codes)
+                languageCodes, internalSubs, subtitlesOff)
             History.setPending(activity, watch)
             try {
                 activity.startActivityForResult(request, REQUEST_PLAY)

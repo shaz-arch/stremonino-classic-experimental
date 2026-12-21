@@ -65,6 +65,17 @@ object Streams {
             }
         }
 
+        // For the internal player only: keep the selected candidate first, plus two same-language alternatives.
+        fun internalCandidates(): List<Sub> {
+            val first = chosen ?: return emptyList()
+            val language = Languages.all.firstOrNull { Languages.matches(first, it) }
+            return (listOf(first) + subs.filter { sub ->
+                if (language != null) Languages.matches(sub, language) else sub.lang.equals(first.lang, true)
+            }).distinctBy { it.url }.take(3)
+        }
+
+        fun internalOff() = lang.codes.isEmpty() || (userPicked && chosen == null)
+
         fun line(): String {
             val c = chosen
             return when {
@@ -137,7 +148,7 @@ object Streams {
                     app.toast("Checking the stream…")
                     Net.async({ StreamCheck.broken(s.url) }) { r ->
                         if (r.getOrDefault(false)) app.toast("That release has no playable video. Pick another.")
-                        else Player.play(app, s.url, title, listOfNotNull(subs.chosen), watch = watch, startAt = freshStart(app, watch, startAt))
+                        else Player.play(app, s.url, title, listOfNotNull(subs.chosen), watch = watch, internalSubs = subs.internalCandidates(), subtitlesOff = subs.internalOff(), startAt = freshStart(app, watch, startAt))
                     }
                 })
             }
@@ -215,10 +226,10 @@ object Streams {
             // Back from the player part-way: carry on from there. "Play" once it's finished.
             val resume = if (played && watch != null) History.resumeAt(app, watch.videoId).takeIf { it > 0 } else null
             if (picked != null && resume != null) list += Row("Resume from ${History.clock(resume)}", "►", action = {
-                picked?.let { Player.play(app, it.url, title, listOfNotNull(subs.chosen), watch = watch, startAt = resume) }
+                picked?.let { Player.play(app, it.url, title, listOfNotNull(subs.chosen), watch = watch, internalSubs = subs.internalCandidates(), subtitlesOff = subs.internalOff(), startAt = resume) }
             })
             if (picked != null) list += Row(if (resume != null) "Play from the start" else "Play", action = {
-                picked?.let { Player.play(app, it.url, title, listOfNotNull(subs.chosen), watch = watch, startAt = if (resume != null) 0 else freshStart(app, watch, startAt)) }
+                picked?.let { Player.play(app, it.url, title, listOfNotNull(subs.chosen), watch = watch, internalSubs = subs.internalCandidates(), subtitlesOff = subs.internalOff(), startAt = if (resume != null) 0 else freshStart(app, watch, startAt)) }
             })
             // The next episode straight from here, without going back to the episode list.
             if (watch != null && !checkOnly) Binge.nextWatch(watch)?.let { nw ->
@@ -262,7 +273,7 @@ object Streams {
                     }
                     showId?.let { StreamMemory.remember(it, s) }
                     app.onPlayerFailed = { retry() }
-                    Player.play(app, s.url, title, listOfNotNull(subs.chosen), watch = watch, startAt = freshStart(app, watch, startAt))
+                    Player.play(app, s.url, title, listOfNotNull(subs.chosen), watch = watch, internalSubs = subs.internalCandidates(), subtitlesOff = subs.internalOff(), startAt = freshStart(app, watch, startAt))
                 }
             }
         }
