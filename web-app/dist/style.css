@@ -93,3 +93,19 @@ body{overflow-x:hidden}
 .stream-screen button:not(.primary),.player-screen button:not(.primary){background:#242b36;border:1px solid #6a7481;border-radius:6px;padding:10px 14px}
 .stream-screen input:focus{outline:3px solid #f2b53f;outline-offset:2px}
 #movieStreams,#backEpisodes{margin:4px 0 4px 8px}
+#settingsOpen{margin-left:10px;padding:7px 12px}
+.source-toolbar{display:flex;align-items:center;flex-wrap:wrap;margin:6px -4px 10px}
+.source-toolbar button{margin:4px}.source-toolbar .active{border-color:#f2b53f!important;color:#f2b53f}
+#providerStatus{color:#c7cbd0;min-height:24px;margin:12px 0}
+#providerStreams button{min-height:86px}.source-grid button{overflow:hidden}.source-grid button strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.source-grid button span{max-height:42px;overflow:hidden}
+#streamPage{font-size:14px;padding:0 6px}
+.settings-grid{display:flex;align-items:flex-start;margin:0 -8px}
+.settings-card{flex:1;min-width:0;margin:0 8px;background:#1d2430;border:1px solid #4b5461;border-radius:8px;padding:15px}
+.settings-card h3{margin:0 0 12px;font-size:21px}.settings-card p{font-size:15px;line-height:1.35;color:#c7cbd0;margin:10px 0}
+.settings-card label{display:block;font-size:15px}.settings-card input{width:100%;min-width:0;margin:8px 0;background:#111722;color:#fff;border:1px solid #76828f;border-radius:5px;padding:10px;font:inherit}
+.settings-card button{margin:3px 5px 6px 0}.settings-card #providerList button{display:block;width:100%;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#continuePanel{margin:0 0 16px}.continue-list{display:flex;overflow:auto;scrollbar-width:none;padding:5px 4px}
+.continue-list button{flex:0 0 224px;text-align:left;background:#1a150e;border:1px solid #423426;border-radius:6px;padding:10px;margin-right:9px}
+.continue-list strong,.continue-list span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.continue-list span{font-size:13px;color:#c7b89e;margin:5px 0}
+.continue-list .watchbar{height:4px;background:#39362e;border-radius:3px}.watchbar i{display:block;height:100%;background:#f2b53f}
+@media(max-width:800px){.settings-grid{display:block}.settings-card{margin:0 8px 10px}.source-toolbar button{font-size:13px}}
