@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Stremonino Web</title><link rel="stylesheet" href="style.css"></head>
+<body>
+<div class="app">
+<aside class="rail" aria-label="Navigation">
+<div class="brand"><span class="logo">▶</span><div>stremonino<span class="web">WEB</span></div></div>
+<nav><button data-nav="browse" class="active"><span class="glyph">▦</span> Browse</button><button data-nav="films"><span class="glyph">▣</span> Films</button><button data-nav="series"><span class="glyph">▤</span> Shows</button><button data-nav="basket"><span class="glyph">＋</span> Basket</button></nav>
+<div class="foot"><span class="stage">Experimental 0.1</span><a href="https://stremonino-vidaa-lab.foxyhamster32.chatgpt.site">Playback lab</a></div>
+</aside>
+<main id="main">
+<header><h1 id="heading">Browse</h1><span id="source" role="status">Loading catalogue…</span><button id="refresh">Refresh</button></header>
+<section id="hero" class="hero" aria-label="Selected title">
+<img id="backdrop" class="backdrop" alt=""><div class="veil"></div>
+<div class="hero-content"><p id="kind" class="kind">Films &amp; shows</p><h2 id="heroTitle">Discover something to watch</h2><p id="meta" class="meta"></p><p id="synopsis" class="synopsis">Explore the catalogue with your remote.</p><button id="details" class="primary" disabled>Title details</button></div>
+</section>
+<div id="rows" aria-label="Catalogue rows"></div>
+<footer>Metadata and artwork from Cinemeta / MetaHub where available. No streaming services or accounts connected.</footer>
+</main>
+</div>
+<section id="detail" class="detail-page" hidden aria-label="Title details">
+<button id="closeDetail" class="back">← Back</button><div class="detail-layout"><img id="detailPoster" alt=""><div><p class="kind" id="detailKind"></p><h2 id="detailTitle"></h2><p id="detailMeta" class="meta"></p><p id="detailSynopsis"></p><button id="basketAction" class="primary"></button><p class="note">Playback integration is planned for the next phase.</p></div></div>
+</section>
+<script src="app.js"></script></body></html>
