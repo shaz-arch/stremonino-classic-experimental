@@ -1,0 +1,54 @@
+name: Package VIDAA playback probe
+
+on:
+  push:
+    branches: [vidaa-probe]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    if: github.repository == 'shaz-arch/stremonino-classic-experimental' && github.ref == 'refs/heads/vidaa-probe'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify JavaScript and build synthetic fixtures
+        run: |
+          set -euo pipefail
+          if ! command -v ffmpeg >/dev/null; then sudo apt-get update && sudo apt-get install -y ffmpeg; fi
+          node --check web-vidaa/player.js
+          python3 -m py_compile web-vidaa/serve.py
+          bash web-vidaa/generate-media.sh
+      - name: Package independent web application
+        run: |
+          set -euo pipefail
+          mkdir -p probe/public
+          cp web-vidaa/{index.html,style.css,player.js} probe/public/
+          cp -r web-vidaa/media probe/public/
+          cp web-vidaa/{README.md,serve.py} probe/
+          (cd probe && zip -qr ../stremonino-vidaa-probe.zip .)
+          unzip -t stremonino-vidaa-probe.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stremonino-vidaa-probe
+          path: stremonino-vidaa-probe.zip
+          if-no-files-found: error
+  publish:
+    needs: package
+    if: github.repository == 'shaz-arch/stremonino-classic-experimental' && github.ref == 'refs/heads/vidaa-probe'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: stremonino-vidaa-probe
+      - name: Publish standalone test ZIP
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="vidaa-probe-build-${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" stremonino-vidaa-probe.zip --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "Stremonino VIDAA probe — build $GITHUB_RUN_NUMBER" --notes "Standalone web compatibility lab, synthetic test media, no accounts or add-ons. Unzip and run serve.py on a trusted LAN. Device testing pending. Android builds remain separate."
