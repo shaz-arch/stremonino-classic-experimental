@@ -19,6 +19,7 @@ object Settings {
         // Added later, so earlier choices keep their place.
         PlayerChoice("Kodi", "org.xbmc.kodi"),
         PlayerChoice("A TV on my Wi-Fi (DLNA)", Cast.PKG),
+        PlayerChoice("Internal (experimental)", Player.INTERNAL),
     )
 
     /** Each profile has its own settings. */
@@ -565,7 +566,8 @@ object Settings {
         screen = Screen(
             "Settings",
             listOf(
-                Row("──── Playback ────"), playerRow, langRow, subsAddonRow(app), nextRow, skipRow, SleepTimer.row(app),
+                Row("──── Playback ────"), playerRow,
+                Row("Test internal player", "20-second bundled clip", action = { ClassicPlayerActivity.test(app) }), langRow, subsAddonRow(app), nextRow, skipRow, SleepTimer.row(app),
                 Row("──── Alerts ────"), followRow, ntfyRow,
                 Row("──── Drives ────"), Drives.settingsRow(app), *listOfNotNull(Offline.settingsRow(app)).toTypedArray(),
                 Row("──── Home ────"),

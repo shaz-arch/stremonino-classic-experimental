@@ -143,7 +143,8 @@ class MainActivity : Activity() {
         )
         val position = o.position
         val duration = o.duration
-        val completed = o.completed
+        val completed = if (extras?.getBoolean("own_player") == true)
+            extras.getString("end_by") == "playback_completion" else o.completed
         if (o.slept) {
             onPlayerFailed = null
             if (watch != null) History.record(this, watch, position, duration, false)
@@ -153,13 +154,16 @@ class MainActivity : Activity() {
             return
         }
 
-        val failed = o.failed
+        // Internal playback reports actual errors instead of inferring them from a quick Back.
+        val internal = extras?.getBoolean("own_player") == true
+        val failed = if (internal) extras?.getBoolean("own_failed") == true else o.failed
         val retry = onPlayerFailed
         onPlayerFailed = null
         if (failed) {
             // Don't overwrite the saved position; let Play best try its next choice.
+            if (internal) toast("Internal playback failed. VLC remains available in Settings.")
             if (retry?.invoke() == true) return
-        } else if (watch != null) {
+        } else if (watch != null && (!internal || extras?.getBoolean("own_started") == true)) {
             History.record(this, watch, position, duration, completed)
             val finished = completed || History.isFinished(position ?: 0, duration ?: 0)
             // Where it got to, so it's clear what was saved (and whether it counted as watched).
