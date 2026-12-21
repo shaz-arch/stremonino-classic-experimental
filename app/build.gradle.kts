@@ -67,5 +67,7 @@ dependencies {
     implementation(project(":core"))
     implementation("androidx.media3:media3-exoplayer:1.5.1")
     implementation("androidx.media3:media3-ui:1.5.1")
+    // Same native audio extension as Modern; no second video engine.
+    implementation("org.jellyfin.media3:media3-ffmpeg-decoder:1.5.0+1")
     implementation("com.google.zxing:core:3.3.3")
 }
