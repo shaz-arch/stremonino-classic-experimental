@@ -11,6 +11,9 @@ Honor Android phone test: the bundled clip played with sound; two other streams 
 - [ ] Re-test the same silent streams and report audio-format toast if silence remains.
 - [ ] Verify TV stereo/surround output and older API 22 devices, including APK size/ABI compatibility.
 
+## Stage 1.2 – match Modern audio setup
+Honor phone: Stage 1.1 restored sound on The Simpsons; Clarkson's Farm still showed None and no initial audio message. User confirmed that the same stream plays with sound in Modern's internal player and original Classic with VLC. Actual codec remains unknown. Match Modern's renderer order and pre-build track selector, keep Stage 1.1 software-first as a local-only Settings toggle. Report zero audio tracks at READY as well as selected/supported formats and FFmpeg availability; last report is available via Settings, without storing URLs or title/account details. Retest both streams in default mode and software-first if needed. No other playback behavior or decoder dependency changes.
+
 ## Device checks
 - [ ] APK installs alongside production Classic and Modern; separate label and data directories.
 - [ ] Test without sign-in: bundled clip loads, pause/resume and seek work, Back returns to sign-in.
