@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stremonino · VIDAA Lab</title><link rel="stylesheet" href="style.css"></head>
+<body>
+<main>
+<header><div class="brand"><span class="mark">▶</span> STREMONINO <span class="edition">TV LAB</span></div><div id="clock" class="badge">Playback probe · 0.1</div></header>
+<div class="intro"><h1>Playback compatibility</h1><p>Choose a test. Confirm the picture, sound and captions using your remote.</p></div>
+<div class="layout">
+<section class="stage" aria-label="Video player">
+ <div class="screen"><video id="video" preload="none" playsinline></video><div id="empty" class="empty"><span class="playmark">▶</span><p>Choose a clip to begin</p></div></div>
+ <div class="timeline"><span id="time">0:00 / 0:00</span><div class="rail"><div id="progress"></div></div><span id="state" role="status">Ready</span></div>
+ <div class="controls">
+ <button id="play" data-focus>Play / Pause</button><button id="back" data-focus>−5s</button><button id="next" data-focus>+5s</button><button id="cc" data-focus>CC: On</button><button id="restart" data-focus>Restart</button>
+ </div>
+ <div id="detail" class="detail" aria-live="polite">No clip loaded. Video and sound tests use synthetic media.</div>
+</section>
+<aside>
+ <h2>Test clips</h2><div id="clips" class="clips"></div>
+ <h2>Record results</h2>
+ <div class="checks"><button id="picture" data-focus>Picture: ?</button><button id="sound" data-focus>Sound: ?</button><button id="captions" data-focus>Captions: ?</button></div>
+ <button id="reportButton" class="wide" data-focus>View test report</button>
+</aside>
+</div>
+<section class="bottom">
+ <h2>Direct media URL <span class="subtle">Optional</span></h2>
+ <div class="inputrow"><input id="url" data-focus type="url" placeholder="https://…/video.mp4" aria-label="Authorised direct media URL" autocomplete="off"><button id="openUrl" data-focus>Open URL</button></div>
+ <p class="help">Only use media you are authorised to play. URLs are not saved or included in the report. No login or streaming add-ons.</p>
+</section>
+<section id="report" class="report" hidden><div class="reporthead"><h2>Test report</h2><button id="closeReport" data-focus>Close</button></div><pre id="reportText"></pre><p class="help">Take a photo of this screen and send it back. Browser capability claims are not proof of playback.</p><button id="reset" data-focus>Clear test results</button></section>
+<footer>Remote: arrows to move · OK to select · media keys for playback. <span>Device capabilities are measured, not assumed.</span></footer>
+</main><script src="player.js"></script>
+</body></html>
