@@ -1,4 +1,49 @@
-# Stremonino Web — experimental 0.7
+# Stremonino Web 2.0 — experimental
+
+Serve dist/ over HTTPS. No build or package manager required. The browser
+contacts Cinemeta, Stremio and user-configured providers directly. This branch
+contains the Web adaptation. Android Modern and Classic remain separate.
+
+## Web 2.0
+
+- Four local profile slots. Profile 1 keeps the original localStorage names.
+  Switching reloads the page, ending unremembered sessions. Profiles have
+  separate local data, including remembered sessions, and no PIN protection.
+  Anyone on the TV can access them. Disconnect each remembered account on
+  shared devices. A Stremio account used on multiple profiles still shares its
+  server-side library. The six-option W2 settings code covers quality and
+  size limits, subtitle scale, theme, clock and intro jump only.
+- Watch next, Liked and Pinned are independent of Basket folder membership.
+  Change views with the first button in Basket. Browse also shows Watch next
+  and Pinned. Calendar > Waiting films can check the visible page on demand
+  against configured add-ons. This counts available HTTPS listings, without
+  validating playback. Auto-follow is optional for supported series.
+- Play best ranks web-ready sources by reported quality, size limits, group
+  preferences and previous provider/quality/bingeGroup when moving episodes.
+  Missing quality and size remain eligible. Initial media errors and loading
+  timeouts can advance through up to four candidates. Manual sources remain
+  available. No transcoding, codec guarantees or Android native libraries.
+- Next episode defaults to Off. Ask focuses Next on completion. Auto starts
+  a cancellable 10-second timer on provider playback and avoids known future
+  dates. Browser autoplay rules may require Play. More offers speed, offset
+  for accessible cues, browser-dependent subtitle sizing, a fixed intro jump,
+  source switching and local moment bookmarks by video ID. The intro jump
+  is manual. Language preferences require labelled tracks.
+- Session-only auto sync needs a second confirmation after sign-in. Player
+  exit and episode change use the existing guarded library update. Closing
+  the browser does not guarantee upload. Manual sync remains available.
+  No automatic provider credentials, API keys or external AI service added.
+- Modern reference files reviewed read-only include Playback.kt, OwnPlayer.kt,
+  HomeModel.kt, QueueScreen.kt and Screens.kt. Browser logic is independently
+  implemented. Remaining gaps include full AI Taste Labs, native notifications,
+  full catalogue setup transfer, exact Android stream scoring and VIDAA packaging.
+
+Run each tests/*.test.js with Node from this directory. The player integration
+test uses mocked media and account responses. Desktop preview checked the
+demo Play best flow, speed, CC timing, episode handoff and queue shelves.
+Real Stremio writes, VIDAA and live provider playback need device verification.
+
+## Earlier development notes (historical)
 
 Independent browser-based catalogue prototype, built from scratch in HTML/CSS/ES5-compatible JavaScript. No package manager, runtime framework or Android build. Modern reference reviewed read-only: Theme.kt, Shell.kt, Screens.kt, HomeModel.kt and Posters.kt. Warm black/cream/amber, focused title band, horizontal poster shelves, TV rail, limited image sizes and delayed metadata/backdrop fetch.
 

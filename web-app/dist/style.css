@@ -363,3 +363,17 @@ footer{margin:0 36px;font-size:12px}
 #tasteOptions[hidden],#calendarTools[hidden]{display:none}
 @media(max-width:800px){#calendarTools{margin:8px 18px}}
 @media(max-height:650px){.rail nav button,.rail #settingsOpen{height:34px}.rail .brand{margin-bottom:10px}}
+body[data-theme="Ocean"]{--amber:#75dafa;--tint:#113847;--raised:#10242c;--ground:#071115;--bar:#0c1d24;--line:#275365;--dim:#a2bfc9}
+body[data-theme="Forest"]{--amber:#9be5ad;--tint:#193d24;--raised:#102819;--ground:#08110b;--line:#285033;--dim:#afc9b7}
+body[data-theme="Rose"]{--amber:#ffabbb;--tint:#41212a;--raised:#2b1219;--ground:#160b10;--line:#582e3b;--dim:#d7b2bc}
+#tvClock{color:var(--amber);padding-left:10px;font-variant-numeric:tabular-nums}
+.house{margin:0 12px 16px;border-bottom:1px solid var(--line);padding-bottom:12px}
+.house h3,.house p{margin:6px 0}.house p{font-size:14px;color:var(--dim)}
+.house input{padding:10px;font:inherit;color:var(--text);background:var(--ground);border:1px solid var(--dim);border-radius:8px}
+#slots{display:inline-block}.house button,.house input{margin:4px}
+#morePanel[hidden],.house[hidden],#checkWaiting[hidden],#basketFolder[hidden],#basketManage[hidden]{display:none!important}
+#playerVideo::cue{font-size:var(--cc-size,100%)}
+#morePanel button{font-size:14px;min-height:36px;padding:6px 10px}
+#settingsScreen{overflow-y:auto}
+#calendarTools .tile-meta,.tile[data-event] .tile-meta{white-space:normal;font-size:14px}
+#profileStatus,#waitStatus{font-size:14px;color:var(--amber)}

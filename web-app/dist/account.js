@@ -1,7 +1,7 @@
 (function(){
 'use strict';
 // No proxy, third-party scripts or logging. Optional trusted-device session storage; passwords never stored.
-var API='https://api.strem.io/api/', key='', pending=null, generation=0, stats=null, pairing=false, pollTimer=null, libraryBusy=false, rememberKey='stremonino-web-trusted-session-v1', rememberDays=7;
+var API='https://api.strem.io/api/', key='', pending=null, generation=0, stats=null, pairing=false, pollTimer=null, libraryBusy=false, rememberKey='stremonino-web-trusted-session-v1'+(window.StremoninoSuffix||''), rememberDays=7;
 function request(method,body,done){
  var x=new XMLHttpRequest(),finished=false;
  function end(err,result){if(finished)return;finished=true;done(err,result);}

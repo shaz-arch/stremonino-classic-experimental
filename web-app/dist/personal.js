@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-var KEY='stremonino-web-personal-v1', data={lists:[{id:'waiting',name:'Waiting'},{id:'favourites',name:'Favourites'}],members:{},ratings:{},start:'browse',serial:0};
+var KEY='stremonino-web-personal-v1'+(window.StremoninoSuffix||''), data={lists:[{id:'waiting',name:'Waiting'},{id:'favourites',name:'Favourites'}],members:{},ratings:{},start:'browse',serial:0};
 function own(o,k){return Object.prototype.hasOwnProperty.call(o,k);}
 function valid(id){return typeof id==='string'&&/^[A-Za-z0-9][A-Za-z0-9._:~-]{0,199}$/.test(id);}
 function text(v,n){return typeof v==='string'?v.trim().slice(0,n):'';}

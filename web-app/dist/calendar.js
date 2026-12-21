@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-var KEY='stremonino-web-following-v1', followed=[];
+var KEY='stremonino-web-following-v1'+(window.StremoninoSuffix||''), followed=[];
 function clean(m){return m&&/^tt\d{5,12}$/.test(m.id)&&typeof m.name==='string'&&m.name.trim()?{id:m.id,type:'series',name:m.name.trim().slice(0,160)}:null;}
 try{var saved=JSON.parse(localStorage.getItem(KEY)||'[]');if(Array.isArray(saved))followed=saved.map(clean).filter(Boolean).filter(function(m,i,a){return !a.slice(0,i).some(function(x){return x.id===m.id;});}).slice(0,24);}catch(e){}
 function list(){return followed.slice();}

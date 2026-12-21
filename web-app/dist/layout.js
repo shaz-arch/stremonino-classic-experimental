@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-var KEY='stremonino-web-layout-v1',data={rows:{},order:[]};
+var KEY='stremonino-web-layout-v1'+(window.StremoninoSuffix||''),data={rows:{},order:[]};
 try{var x=JSON.parse(localStorage.getItem(KEY)||'null');if(x&&x.rows&&Array.isArray(x.order)){data=x;}}catch(e){}
 function own(o,k){return Object.prototype.hasOwnProperty.call(o,k);}
 function key(r){return 'row:'+String(r.provider.manifest.id||r.provider.name).slice(0,100)+'|'+r.type+'|'+r.catalog;}
