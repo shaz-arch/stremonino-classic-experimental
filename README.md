@@ -1,72 +1,30 @@
-# Stremonino
+# Stremonino Classic Experimental
 
-A fast, text-menu Stremio client for old Android TV and Fire TV sticks (Android 5.1+), Android phones and Linux terminals.
-No posters and no animations, just your Stremio account as plain DOS-style lists. Works well on a 2016 Fire Stick where the official app crawls.
+Private experimental playback project, based on [Stremonino](https://github.com/shaz-arch/stremio-lite-) at `f0f3cc63e807956da4911413e433f76c6a78b445`. Original Modern, Classic and Linux remain read-only for this project. Claude's original architecture and shared core are preserved.
 
-It's a client for **your own Stremio account and add-ons**. It doesn't come with any content or add-ons.
+## Stage 1 – basic internal playback
 
-## Install
+- APK package `app.stremiolite.experimental` and label **Stremonino Experimental**.
+- Minimum Android 5.1 (API 22); Media3 1.5.1 with plain Android PlayerView.
+- Single player instance, play/pause, seek, Back, preferred English audio and embedded subtitle language selection.
+- VLC remains the default; original external choices remain in place.
+- Use **Test internal player (no sign-in)** on the sign-in page to play the bundled 20-second clip. The same test is available in Settings. It does not write watch history.
+- For normal playback after signing in, select **Internal (experimental)** in Settings → Player. Existing shared account synchronization still applies: use a test account for regression testing.
+- Manual external fallback is available from Settings; on an internal launch failure Classic tries VLC. Runtime errors use the existing retry path.
+- Stage 2 will add Modern's downloaded external subtitle preparation and alternatives. Manual audio/subtitle menus, timing, FFmpeg decoder, live format support, reconnection improvements and VIDAA are not included in Stage 1.
 
-- **Fire Stick / Android TV:** in the Downloader app, enter the code **4200313**
-  (or the full link `github.com/shaz-arch/stremio-lite-/releases/latest/download/stremonino.apk`)
-- **Modern** (posters and the Basket; phones, Fire TV 4K, Android TV, Android 8+): Downloader code **3823409**
-  (or `github.com/shaz-arch/stremio-lite-/releases/latest/download/stremonino-modern.apk`)
-- **Android phone:** open the same link in the browser and allow the install.
-- **Linux:** see [below](#linux-terminal-app).
+## Build / install
 
-The app tells you when a new build is out, and updates itself from Settings.
+GitHub Actions runs compatibility checks and creates a signed debug APK as a private downloadable artifact. Open the latest successful **Build Classic Experimental APK** action, download the artifact, unzip it, and sideload the APK.
 
-## What it does
+Local build (JDK 17, Android SDK 35):
+```sh
+./gradlew :core:animalsnifferMain :app:lintDebug :app:assembleDebug
+```
+Output: `app/build/outputs/apk/debug/app-debug.apk`. Optional ADB: `adb install app/build/outputs/apk/debug/app-debug.apk`.
 
-- **Sign in** with a code you approve on your phone (or email and password). Several profiles per device.
-- **Home** shows the catalogue rows from your account's add-ons, in Stremio's order, with Continue watching, Library and Search.
-  Long add-on catalogues can sit in an **Index** of folders instead of crowding Home.
-- **Play best** picks a stream for you (quality, size, your preferred groups) and checks that it actually plays before handing over.
-  **Choose a stream** lists them all, with broken releases marked ✗.
-- **Subtitles** from your subtitle add-ons, in your languages, are passed to the player.
-- **Watched marks, resume and Continue watching** sync with your Stremio account, so the official apps stay in step.
-- **Next episode** offered when one finishes, using the same kind of release (binge mode).
-- **Following:** shows you start are followed automatically. **New episodes** and a **Calendar** list what's out and coming.
-  The **Waiting list** tracks films and seasons that have no stream yet, with phone notifications when they're playable.
-- **MDBList / personal lists** from your add-ons show up as rows and count as followed.
-- **Export / import a setup:** a QR code or link that copies your rows and settings onto another person's Stremio account
-  (scan it with their phone's camera; your own lists, sign-in and debrid-backed stream add-ons are not shared).
-- **Player:** VLC or Just Player on Android, mpv on Linux.
-- **Looks:** colour themes, clock, portrait layout on phones.
+Debug signing keys may differ between CI runs, so a later experimental APK may require uninstalling the experimental app first. Do not uninstall the original app. The production updater and production deep-link filters are disabled; original release/deployment workflows are not used. Drive OAuth callbacks are consequently out of scope in the experimental build.
 
-Not included: plain torrent streams (it has no streaming server, so use a debrid-backed add-on), Trakt and skip intro.
+## Handover / acceptance checks
 
-## Remote
-
-| Button | Does |
-|---|---|
-| Up / Down | Move |
-| OK | Open / play |
-| Left / Right | Jump a page |
-| Back | Up one screen; exits from Home |
-| ☰ | Search |
-
-On a phone, tap to open and scroll to move.
-
-## Linux (terminal app)
-
-The same menus in a terminal, playing through **mpv**. Resume, watched marks and the next episode all work, because the app follows mpv's position.
-
-Needs Java 17+ and mpv. On Arch:
-
-    sudo pacman -S jre-openjdk mpv
-    curl -fsSL https://raw.githubusercontent.com/shaz-arch/stremio-lite-/main/setup/install-linux.sh | sh
-    stremonino
-
-Keys: ↑↓ (or j/k) move · Enter open · p play · ←→ / PgUp PgDn page · Esc back · / search · q quit.
-Settings live in `~/.config/stremonino`. Updates: it checks every 30 minutes; when one's out, the top line of Home installs it and restarts.
-
-## Building
-
-Every push to `main` builds the APK and the Linux jar with GitHub Actions and publishes them as the latest release.
-To build locally: JDK 17 and Android SDK platform 35, then `./gradlew assembleRelease :linux:fatJar`.
-
-Code layout: `core/` holds the shared Kotlin (Stremio API, sync, stream picking, metadata, following), `app/` the Android app,
-and `linux/` the terminal app (Lanterna).
-
-Not affiliated with Stremio.
+See [STAGE1.md](STAGE1.md). Do not change original repo, Modern, Linux or core as part of this initial port. Stage 1 is not device-validated until tested on an old Fire TV Stick and a newer device.

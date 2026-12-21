@@ -7,11 +7,12 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 
-/** Hands a stream link to an external player. The app never decodes video itself. */
+/** Routes playback to the experimental internal player or the original external players. */
 object Player {
     const val REQUEST_PLAY = 7
     const val VLC = "org.videolan.vlc"
     const val JUST_PLAYER = "com.brouken.player"
+    const val INTERNAL = "stremonino.internal.experimental"
 
     fun isInstalled(context: Context, pkg: String): Boolean = try {
         @Suppress("DEPRECATION")
@@ -70,6 +71,26 @@ object Player {
         }
         val uri = Uri.parse(url)
         val choice = force ?: Settings.player(activity).pkg
+        if (choice == INTERNAL) {
+            val request = ClassicPlayerActivity.request(activity, url, title, startAt,
+                Settings.subtitleLanguage(activity).codes)
+            History.setPending(activity, watch)
+            try {
+                activity.startActivityForResult(request, REQUEST_PLAY)
+                activity.playerOpen = true
+                Sleep.started(startAt)
+                KidsGuard.arm(activity)
+                return
+            } catch (e: ActivityNotFoundException) {
+                activity.toast("Internal player unavailable; trying VLC")
+                play(activity, url, title, subs, VLC, watch, startAt, subFile)
+                return
+            } catch (e: SecurityException) {
+                activity.toast("Internal player unavailable; trying VLC")
+                play(activity, url, title, subs, VLC, watch, startAt, subFile)
+                return
+            }
+        }
         // VLC only takes a subtitle file on the device: fetch it and save it first.
         if (choice == VLC && subFile == null && subs.isNotEmpty()) {
             activity.toast("Getting subtitles…")

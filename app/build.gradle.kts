@@ -8,13 +8,13 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "app.stremiolite"
+        applicationId = "app.stremiolite.experimental"
         minSdk = 22          // Android 5.1: every Fire TV Stick that runs Stremio
         targetSdk = 35
         // CI passes the GitHub build number, so the app can tell when a newer build is out.
         val build = (project.findProperty("buildNumber") as String?)?.toIntOrNull() ?: 1
         versionCode = build
-        versionName = "1.45.0 (build $build)"
+        versionName = "0.1.0-experimental (build $build)"
     }
 
     // One fixed key for every build, so each new version installs over the last.
@@ -48,6 +48,7 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
+    sourceSets["main"].assets.srcDir(rootProject.file("testmedia"))
     buildFeatures {
         buildConfig = true
     }
@@ -64,5 +65,7 @@ android {
 // (3.3.3 is the last release that runs on Android 5).
 dependencies {
     implementation(project(":core"))
+    implementation("androidx.media3:media3-exoplayer:1.5.1")
+    implementation("androidx.media3:media3-ui:1.5.1")
     implementation("com.google.zxing:core:3.3.3")
 }
