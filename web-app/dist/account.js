@@ -1,7 +1,7 @@
 (function(){
 'use strict';
-// No storage, proxy, third-party scripts or logging. Credentials are posted only to Stremio.
-var API='https://api.strem.io/api/', key='', pending=null, generation=0, stats=null, pairing=false, pollTimer=null;
+// No proxy, third-party scripts or logging. Optional trusted-device session storage; passwords never stored.
+var API='https://api.strem.io/api/', key='', pending=null, generation=0, stats=null, pairing=false, pollTimer=null, libraryBusy=false, rememberKey='stremonino-web-trusted-session-v1', rememberDays=7;
 function request(method,body,done){
  var x=new XMLHttpRequest(),finished=false;
  function end(err,result){if(finished)return;finished=true;done(err,result);}
@@ -23,7 +23,11 @@ function fetchAddons(token,done){
  if(window.StremoninoCatalogue){window.StremoninoCatalogue.setAddons(addons);request('datastoreGet',{authKey:key,collection:'libraryItem',ids:[],all:true},function(error,records){if(token===generation)window.StremoninoCatalogue.setLibrary(records,error);});}
  });
 }
-function disconnect(){generation++;pairing=false;clearTimeout(pollTimer);pollTimer=null;var x=pending;pending=null;if(x)try{x.abort();}catch(e){}key='';stats=null;window.StremoninoMedia.clearAccountAddons();if(window.StremoninoCatalogue)window.StremoninoCatalogue.clear();}
+function forget(){try{localStorage.removeItem(rememberKey);}catch(e){}}
+function remembered(){try{var v=JSON.parse(localStorage.getItem(rememberKey)||'null');if(v&&typeof v.key==='string'&&v.key&&v.expires>Date.now())return v;forget();}catch(e){}return null;}
+function remember(on){if(!on){forget();return true;}if(!key)return false;try{localStorage.setItem(rememberKey,JSON.stringify({key:key,expires:Date.now()+rememberDays*86400000}));return true;}catch(e){return false;}}
+function restore(done){var v=remembered();if(!v||key||pending)return false;key=v.key;fetchAddons(++generation,function(err,stats){if(err){disconnect();}done(err,stats);});return true;}
+function disconnect(){forget();libraryBusy=false;generation++;pairing=false;clearTimeout(pollTimer);pollTimer=null;var x=pending;pending=null;if(x)try{x.abort();}catch(e){}key='';stats=null;window.StremoninoMedia.clearAccountAddons();if(window.StremoninoCatalogue)window.StremoninoCatalogue.clear();}
 function login(email,password,done){
  disconnect();var token=generation;
  pending=request('login',{type:'Login',email:email,password:password},function(err,result){
@@ -63,6 +67,16 @@ function pair(show,done){
  pollTimer=setTimeout(function(){poll(code);},3000);
  });
 }
-function refresh(done){if(!key)return done('Sign in first.');if(pending||pairing)return done('Already connecting.');fetchAddons(++generation,done);}
-window.StremoninoAccount={login:login,pair:pair,cancelPair:cancelPair,refresh:refresh,disconnect:disconnect,state:function(){return {connected:!!key,busy:!!pending||pairing,pairing:pairing,stats:stats};}};
+function libraryChange(ctx,action,value,done){
+ if(!key||!stats||!window.StremoninoWatch)return done('Connect your Stremio account first.');
+ if(libraryBusy||pending||pairing)return done('Account is busy. Try again.');
+ if(window.StremoninoCatalogue.libraryState()!=='ready')return done('Wait for the account library to finish loading, or refresh it.');
+ if(!window.StremoninoCatalogue.validId(ctx.metaId))return done('Invalid title ID.');
+ var token=generation,auth=key;libraryBusy=true;
+ function finish(err,r){if(token!==generation)return;libraryBusy=false;done(err,r);}
+ request('datastoreGet',{authKey:auth,collection:'libraryItem',ids:[ctx.metaId],all:false},function(err,items){if(token!==generation)return;if(err||!Array.isArray(items)||items.length>1||items.some(function(r){return !r||r._id!==ctx.metaId;}))return finish(err||'Unexpected account record. Nothing changed.');var change;try{change=window.StremoninoWatch.change(items[0]||null,ctx,action,value);}catch(e){return finish(e.message||'Cannot safely update this title.');}
+ request('datastorePut',{authKey:auth,collection:'libraryItem',changes:[change]},function(error){if(token!==generation)return;if(error)return finish('Account update not confirmed. Refresh before retrying.');window.StremoninoCatalogue.updateRecord(change);finish(null,change);});});
+}
+function refresh(done){if(!key)return done('Sign in first.');if(pending||pairing||libraryBusy)return done('Already connecting.');fetchAddons(++generation,done);}
+window.StremoninoAccount={login:login,pair:pair,cancelPair:cancelPair,refresh:refresh,disconnect:disconnect,restore:restore,remember:remember,libraryChange:libraryChange,state:function(){return {connected:!!key,busy:!!pending||pairing||libraryBusy,pairing:pairing,remembered:!!remembered(),stats:stats};}};
 }());

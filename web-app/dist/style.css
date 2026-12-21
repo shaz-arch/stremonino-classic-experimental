@@ -314,3 +314,17 @@ footer{margin:0 36px;font-size:12px}
 .watched-mark{position:absolute;right:8px;top:8px;background:#222;color:#f6d576;border-radius:6px;padding:3px 7px;font-weight:bold;z-index:2}
 @media(max-height:650px){.rail nav button,.rail #settingsOpen{height:39px;margin-bottom:2px;font-size:15px}.rail .brand{height:45px}}
 @media(max-width:800px){#collectionTools{margin:6px 18px 8px}}
+
+/* Modern catalogue personalisation & explicit account controls. */
+#layoutEditor{margin:6px 36px 8px;padding:12px 16px;border:1px solid var(--dim);border-radius:12px;background:#1d1a17}
+#layoutEditor[hidden]{display:none}
+.layout-editor-head,.layout-fields{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.layout-editor-head{justify-content:space-between;margin-bottom:8px}
+.layout-fields label{display:flex;align-items:center;gap:8px;flex:1;min-width:230px}
+.layout-fields input{min-width:0;width:100%;font:inherit;padding:9px 10px;color:#fff;background:#292622;border:1px solid #8a8177;border-radius:6px}
+.layout-fields button{font-size:14px;padding:8px 12px}
+#layoutStatus{font-size:13px;color:var(--dim);margin:8px 0 0}
+.account-title-actions{margin-top:10px;flex-wrap:wrap;gap:7px}
+.account-title-actions button,#episodeWatched,#episodeSync{font-size:15px;padding:9px 12px}
+#titleAccountStatus:empty,#episodeAccountStatus:empty{display:none}
+@media(max-width:800px){#layoutEditor{margin:6px 18px 8px}}

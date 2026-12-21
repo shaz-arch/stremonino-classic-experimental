@@ -120,3 +120,35 @@ Original Android Modern and Classic repositories remain unchanged.
 
 Tests: node tests/account-media.test.js; node tests/qr-account.test.js;
 node tests/catalogue.test.js. Real account catalogues/library require on-TV testing.
+
+## Web 0.9 — Modern layout, explicit watch-state updates and trusted-TV sign-in
+
+Stremonino Web now groups Index rows by shared folder prefix (including nested paths)
+or a Modern-style topic. Use Layout next to an Index row to rename, move to a custom
+folder, pin, hide or reorder; Show hidden restores hidden rows. These preferences
+are stored only on this browser, not sent to Stremio. Browse remains capped to
+five selected account shelves plus public fallback for memory-constrained TVs.
+
+The watched bitfield is read using an ES5 bounded zlib inflater with checksum
+validation. Explicit title/episode actions add or remove a library item, mark or
+unmark account watched, and sync local progress. Each requires a second confirmation,
+fetches the single latest record and preserves other fields and existing watched
+bits. Unknown anchors or incomplete episode lists refuse the operation, and newer
+account playback blocks a stale local progress upload. No automatic background
+account writes. Cross-device simultaneous updates have no server revision/atomic
+compare-and-set; a small read/write race remains, so avoid editing the same item
+simultaneously on two devices. Local and account watched marks can differ until
+explicitly synchronised. Resume episode and source sorting and configurable seek
+steps (10/30/60 seconds) added; existing player/QR paths remain intact.
+
+Remember TV is off by default; after signing in, a second explicit confirmation
+stores only the Stremio session key in browser localStorage for up to seven days
+(expiry enforced when opening the app, not remote token revocation). Disconnect
+removes it. Anyone with access to this device/browser may use the remembered session;
+do not enable on shared devices. No password or provider URLs saved.
+
+Tests: account-media, qr-account, catalogue, watchstate, account-write. The last
+two cover compressed watched data with Node zlib interoperability, retained records,
+stale progress refusal, mocked read-before-write, layout and opt-in storage. No
+real account writes were performed during development. Actual device/account
+compatibility needs testing; the original Android projects remain read-only.
