@@ -37,3 +37,22 @@ body{overflow-x:hidden}
 .episode-pages{display:flex;justify-content:space-between;margin-top:15px}
 .detail-layout>div{min-width:0}
 @media(max-width:800px){.episode-card{flex-basis:calc(50% - 12px)}#episodesGo{margin:8px 0}.key{padding:10px 2px;font-size:14px}#searchPanel{padding:12px}}
+/* TV episode view replaces the title layout, not a nested scroller. */
+.episode-mode{padding:22px 5vw}
+.episode-mode .back{margin-bottom:12px}
+.episode-mode #episodeSection{border:0;margin:0;padding:0}
+#episodeShowTitle{font-size:30px;margin:0 0 10px;line-height:1.15}
+.episode-mode #episodeSection h3{font-size:19px;margin:5px 0 10px}
+.season-controls{display:flex;align-items:center}
+.season-controls>.secondary{flex:0 0 auto;font-size:14px;padding:9px 10px}
+.season-controls .season-strip{flex:1;min-width:0;display:flex;justify-content:center;flex-wrap:wrap;overflow:visible;margin:0 10px;padding:4px}
+.season-controls .season-strip .secondary{font-size:14px;padding:9px 11px;margin:3px 4px}
+.episode-mode #episodeCount{margin:4px 0 5px}
+.episode-mode .episode-art{padding-top:0;height:105px}
+.episode-mode .episode-text{padding:7px 9px}
+.episode-mode .episode-text small{margin-top:3px}
+.episode-mode .episode-pages{margin-top:8px}
+.episode-mode .episode-pages button{padding:9px 13px}
+.episode-mode #episodePreview{max-width:860px}
+@media(min-width:801px) and (min-height:850px){.episode-mode .episode-art{height:155px}}
+@media(max-width:800px){.episode-mode{padding:14px 16px}.season-controls{flex-wrap:wrap}.season-controls .season-strip{flex-basis:100%;order:2;justify-content:flex-start}.episode-mode .episode-art{height:90px}#episodeShowTitle{font-size:24px}}
