@@ -1,6 +1,6 @@
-# Stremonino VIDAA playback probe 0.1
+# Stremonino VIDAA playback probe 0.2
 
-Target: Hisense 50A7100FTUK firmware P0220. Standalone HTML5/ES5 test, separated from Android. No account login, no add-on calls, no stream proxy, and no production repository changes. All clips are synthetic 12-second 640x360 test patterns with a 440 Hz tone; WebVTT captions are same-origin.
+Target: Hisense 50A7100FTUK firmware P0220. Standalone HTML5/ES5 test, separated from Android. No account login, no add-on calls, no stream proxy, and no production repository changes. The original five clips remain synthetic 12-second 640×360 test patterns; WebVTT captions are same-origin. Additional performance fixtures are described below.
 
 ## Hisense device validation — 21 December 2026
 
@@ -33,3 +33,13 @@ Direct URL is optional for authorised HTTP(S) media. No URL is saved in the repo
 
 ## Build from source
 Run `bash generate-media.sh` with FFmpeg including libx264/libx265; it creates the media files. The GitHub workflow packages only the standalone probe into a ZIP. No external dependencies at runtime.
+
+## Stage 3.1 / 0.2 — hardware tests pending
+
+Hosted lab: https://stremonino-vidaa-lab.foxyhamster32.chatgpt.site (no login, synthetic assets only).
+
+- Compatibility: original five fixtures, unchanged media.
+- Performance: 1080p AVC/AAC and HEVC/AAC, 4K HEVC/AAC, 90-second 720p AVC/AAC, native HLS VOD of that same sustained clip, MKV with two distinct AAC tones (English 440 Hz, French 880 Hz) and embedded English SRT. Mark picture, sound, subtitles and audio switch manually. Missing browser track APIs are not proof the media lacks tracks. HLS tests native playback only, not adaptive bitrate. The 90-second run does not establish full-film stability.
+- Modern UI: 48 locally generated synthetic JPEG posters, remote navigation, detail open/return, image load counts and approximate next-frame callback timing. This is not the Modern app, and does not test real catalogue fetching, artwork, search or account integration. Mark responsiveness manually.
+
+Build: run `bash generate-media.sh`, `bash generate-stage31.sh` and `python3 generate-posters.py` in order. The release workflow packages the static files and generated media, not Android. No production code or credentials are included.

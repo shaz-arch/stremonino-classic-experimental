@@ -10,7 +10,7 @@ ROOT = pathlib.Path(__file__).resolve().parent / "public"
 
 class Handler(http.server.SimpleHTTPRequestHandler):
     extensions_map = dict(http.server.SimpleHTTPRequestHandler.extensions_map,
-                          **{".vtt": "text/vtt", ".mkv": "video/x-matroska", ".mp4": "video/mp4"})
+                          **{".vtt": "text/vtt", ".mkv": "video/x-matroska", ".mp4": "video/mp4", ".m3u8": "application/vnd.apple.mpegurl", ".ts": "video/mp2t"})
     def __init__(self, *args, **kwargs):
         self.byte_range = None
         super().__init__(*args, directory=str(ROOT), **kwargs)

@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Stremonino · Modern UI benchmark</title><link rel="stylesheet" href="style.css"></head>
+<body><main><header><div class="brand"><span class="mark">▶</span> STREMONINO <span class="edition">TV LAB</span></div><div class="badge">Modern UI probe · 0.2</div></header>
+<nav class="tabs" aria-label="Tests"><a data-focus class="tab" href="index.html">Compatibility</a><a data-focus class="tab" href="advanced.html">Performance</a><a data-focus class="tab selected" href="catalogue.html">Modern UI</a></nav>
+<h1>Catalogue performance</h1><p>Move around all rows using the remote. Open a few titles, then return to the grid.</p>
+<div class="benchmark"><p id="stats" role="status">Loading catalogue…</p><div><button id="rating" data-focus>Responsive: ?</button><button id="showReport" data-focus>View report</button></div></div>
+<section id="report" class="report" hidden><div class="reporthead"><h2>Catalogue report</h2><button id="hideReport" data-focus>Close</button></div><pre id="reportText"></pre><p class="help">Send a photo of this report. Frame callback timing is only an approximation.</p></section>
+<section id="posterDetail" class="poster-detail" hidden><img id="detailImage" alt=""><h2 id="detailTitle"></h2><p>Fictional title · synthetic poster</p><p>Test opening a detail screen and returning to the catalogue.</p><button id="backGrid" data-focus>Back to catalogue</button></section>
+<section id="catalogue" class="catalogue" aria-label="Synthetic titles"></section>
+<footer>Remote: arrows to move · OK to select.</footer></main><script src="catalogue.js"></script></body></html>
