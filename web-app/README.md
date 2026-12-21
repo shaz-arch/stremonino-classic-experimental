@@ -1,4 +1,4 @@
-# Stremonino Web — experimental 0.5
+# Stremonino Web — experimental 0.6
 
 Independent browser-based catalogue prototype, built from scratch in HTML/CSS/ES5-compatible JavaScript. No package manager, runtime framework or Android build. Modern reference reviewed read-only: Theme.kt, Shell.kt, Screens.kt, HomeModel.kt and Posters.kt. Warm black/cream/amber, focused title band, horizontal poster shelves, TV rail, limited image sizes and delayed metadata/backdrop fetch.
 
@@ -78,3 +78,16 @@ Read-only design reference: Android Modern main at f0f3cc63e807956da4911413e433f
 Catalogue and media contracts, storage keys, authorised provider handling, native playback engine, subtitles and progress logic are preserved. No credentials added, no original Android repo changes, no experimental APK changes. Media adapter unchanged. Remote focus and scroll layout changed to match the Modern shell.
 
 Desktop browser preview: live catalogue and artwork, directional focus from Films to Shows, title details, six episode thumbnails, Down from episode 1 to episode 5, source drawer, synthetic 720p MP4 playing at 1280×720 with a 90-second duration, one caption track and pause. Desktop test-source seek again did not land at target; native playback/seek code unchanged. Physical TV v0.5 retest required, especially rail expansion, catalogue scrolling, episode paging, keyboard and playback controls. Refresh the same public test URL and check WEB 0.5.
+
+
+## Stage 5 physical validation
+
+Owner confirmed Modern-style v0.5 looks good and requested expedited functional prototype over further visual mapping.
+
+## Stage 6 (0.6): Stremio account + installed stream add-ons
+
+Settings > Stremio account > sign in with Stremio email/password. Direct browser HTTPS POST to the Stremio API (login, then addonCollectionGet). Account key held only in JS memory; password input cleared on submission, no account/token/password persisted, logged, relayed or sent to add-ons. No OAuth/social login yet. Account add-ons read only: no library, account or add-on changes, local disconnect clears session and account providers; refresh clears the session on a full page reload. Up to 30 compatible imported stream/subtitle manifests, plus six manual providers; account manifests can embed provider-specific configuration in their HTTPS path, kept in memory and requested only at their configured origin. No displayed manifest URL, no referrer, no proxy. Catalog-only add-ons counted but catalogue remains Cinemeta. User must authorize media and add-on use.
+
+Available streams automatically resolves installed providers for movie IMDb IDs and episode IDs; counts returned, web-ready and unsupported results and distinguishes unmatched IDs from network/CORS failures. Native direct HTTPS playback, subtitles and local watch progress retained. Torrent, external-only, HTTP, custom-header and explicitly non-web-ready streams are not played. Provider-specific ID mapping, custom header support, credential persistence, next-gen catalogue/row mapping, social login and server-side integration deferred. Some provider URLs may not support direct browser requests, and /manifest.json with query strings is not supported. No original Android changes.
+
+Verification: node tests/account-media.test.js uses synthetic credentials/endpoints and tests login, addonCollectionGet, catalogue-only/unsupported descriptors, movie and episode lookup, subtitles, filtering, separation of Stremio auth key from provider requests, zero credential storage, and clearing imported providers on disconnect. Actual account login/installed provider responses and native media require owner test; not claimed verified. API contract based on Stremio's published stremio-api-client README (https://github.com/Stremio/stremio-api-client) and existing app's account/stream architecture.
