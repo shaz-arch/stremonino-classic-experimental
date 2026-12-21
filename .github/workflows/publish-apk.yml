@@ -1,0 +1,54 @@
+name: Publish verified experimental APK
+
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/publish-apk.yml]
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Successful Classic Experimental APK build run ID
+        required: true
+        default: '50795127913'
+      tag:
+        description: Release tag
+        required: true
+        default: stage-1.1
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    if: github.repository == 'shaz-arch/stremonino-classic-experimental'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RUN_ID: ${{ inputs.run_id || '50795127913' }}
+      RELEASE_TAG: ${{ inputs.tag || 'stage-1.1' }}
+    steps:
+      - name: Verify successful build and download its exact APK
+        id: source
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$RUN_ID" =~ ^[0-9]+$ ]]
+          [[ "$RELEASE_TAG" =~ ^[a-zA-Z0-9][a-zA-Z0-9._-]*$ ]]
+          RUN="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID")"
+          jq -e '.conclusion == "success" and .name == "Build Classic Experimental APK" and .head_branch == "main"' <<< "$RUN" >/dev/null
+          SHA="$(jq -r .head_sha <<< "$RUN")"
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name stremonino-classic-experimental --dir release-apk
+          test -s release-apk/stremonino-classic-experimental.apk
+      - name: Publish private pre-release with direct APK
+        env:
+          SOURCE_SHA: ${{ steps.source.outputs.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release already exists; refusing to overwrite it."
+            exit 1
+          fi
+          gh release create "$RELEASE_TAG" release-apk/stremonino-classic-experimental.apk             --repo "$GITHUB_REPOSITORY" --target "$SOURCE_SHA" --prerelease             --title "Stremonino Classic Experimental — $RELEASE_TAG"             --notes "Verified debug APK from successful build run $RUN_ID (source $SOURCE_SHA). Independent experimental package. Physical-device testing pending; if signature differs, uninstall only the experimental app before reinstalling."
