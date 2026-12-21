@@ -3,9 +3,12 @@ package app.stremiolite
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import android.view.KeyEvent
 import android.view.View
 import android.view.WindowManager
@@ -13,15 +16,17 @@ import android.widget.Toast
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
+import androidx.media3.common.Tracks
 import androidx.media3.common.Player as MediaPlayer
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.decoder.ffmpeg.FfmpegLibrary
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.PlayerView
 
-/** Stage 1: one native player, no Compose, second decoder or production updates. */
+/** Stage 1.1: a single native player with Modern's optional software audio extension. */
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 class ClassicPlayerActivity : Activity() {
     companion object {
@@ -44,6 +49,7 @@ class ClassicPlayerActivity : Activity() {
     private var started = false
     private var ended = false
     private var failed = false
+    private var lastAudioReport: String? = null
     private val tick = object : Runnable {
         override fun run() {
             saveResult()
@@ -78,7 +84,14 @@ class ClassicPlayerActivity : Activity() {
                 .setConnectTimeoutMs(15_000)
                 .setReadTimeoutMs(20_000)
                 .setUserAgent(Http.userAgent)
-            val renderers = DefaultRenderersFactory(this).setEnableDecoderFallback(true)
+            val isTv = (resources.configuration.uiMode and Configuration.UI_MODE_TYPE_MASK) ==
+                Configuration.UI_MODE_TYPE_TELEVISION || packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
+            // On phones prefer decoding compressed sound to PCM rather than relying on
+            // device-specific Dolby/DTS support. On TVs preserve hardware/passthrough priority.
+            val renderers = DefaultRenderersFactory(this)
+                .setEnableDecoderFallback(true)
+                .setExtensionRendererMode(if (isTv) DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON
+                    else DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER)
             val p = ExoPlayer.Builder(this, renderers)
                 .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(this, http)))
                 .build()
@@ -91,6 +104,8 @@ class ClassicPlayerActivity : Activity() {
                 .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, langs.isEmpty())
                 .build()
             p.addListener(object : MediaPlayer.Listener {
+                override fun onTracksChanged(tracks: Tracks) = describeAudio(tracks)
+
                 override fun onPlaybackStateChanged(state: Int) {
                     if (state == MediaPlayer.STATE_READY) started = true
                     if (state == MediaPlayer.STATE_ENDED) {
@@ -115,6 +130,30 @@ class ClassicPlayerActivity : Activity() {
             Toast.makeText(this, "Internal player could not open", Toast.LENGTH_LONG).show()
             finish()
         }
+    }
+
+    // Only report audio formats and decoder availability; never log stream URLs or account data.
+    private fun describeAudio(tracks: Tracks) {
+        val audio = tracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }
+        if (audio.isEmpty()) return
+        val selected = audio.flatMap { g ->
+            (0 until g.length).filter { g.isTrackSelected(it) }.map { g.getTrackFormat(it) }
+        }
+        val formats = if (selected.isNotEmpty()) selected else audio.flatMap { g ->
+            (0 until g.length).map { g.getTrackFormat(it) }
+        }
+        val codecs = formats.map { f ->
+            listOfNotNull(f.sampleMimeType?.substringAfter('/') ?: "unknown",
+                f.channelCount.takeIf { it > 0 }?.let { "${it}ch" }).joinToString(" ")
+        }.distinct().joinToString(", ")
+        val ffmpeg = if (runCatching { FfmpegLibrary.isAvailable() }.getOrDefault(false))
+            "FFmpeg ready" else "FFmpeg unavailable"
+        val report = (if (selected.isEmpty()) "No audio selected: " else "Audio: ") +
+            codecs + " · " + ffmpeg
+        if (report == lastAudioReport) return
+        lastAudioReport = report
+        Log.i("ClassicPlayerAudio", report)
+        Toast.makeText(this, report, Toast.LENGTH_LONG).show()
     }
 
     private fun saveResult() {

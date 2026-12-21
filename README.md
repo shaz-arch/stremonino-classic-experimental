@@ -2,7 +2,7 @@
 
 Private experimental playback project, based on [Stremonino](https://github.com/shaz-arch/stremio-lite-) at `f0f3cc63e807956da4911413e433f76c6a78b445`. Original Modern, Classic and Linux remain read-only for this project. Claude's original architecture and shared core are preserved.
 
-## Stage 1 – basic internal playback
+## Stage 1.1 – internal playback and audio compatibility
 
 - APK package `app.stremiolite.experimental` and label **Stremonino Experimental**.
 - Minimum Android 5.1 (API 22); Media3 1.5.1 with plain Android PlayerView.
@@ -11,7 +11,8 @@ Private experimental playback project, based on [Stremonino](https://github.com/
 - Use **Test internal player (no sign-in)** on the sign-in page to play the bundled 20-second clip. The same test is available in Settings. It does not write watch history.
 - For normal playback after signing in, select **Internal (experimental)** in Settings → Player. Existing shared account synchronization still applies: use a test account for regression testing.
 - Manual external fallback is available from Settings; on an internal launch failure Classic tries VLC. Runtime errors use the existing retry path.
-- Stage 2 will add Modern's downloaded external subtitle preparation and alternatives. Manual audio/subtitle menus, timing, FFmpeg decoder, live format support, reconnection improvements and VIDAA are not included in Stage 1.
+- Stage 1.1 adds Modern's Jellyfin FFmpeg audio extension (1.5.0+1). Phones prefer the software audio extension when supported; TV devices retain platform renderer priority. Video decoding is unchanged. The player displays selected audio format and FFmpeg availability at track discovery.
+- Stage 2 will add Modern's downloaded external subtitle preparation and alternatives. Manual audio/subtitle menus, timing, live format support, reconnection improvements and VIDAA are not included yet.
 
 ## Build / install
 
