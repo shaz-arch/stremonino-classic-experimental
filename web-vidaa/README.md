@@ -2,6 +2,24 @@
 
 Target: Hisense 50A7100FTUK firmware P0220. Standalone HTML5/ES5 test, separated from Android. No account login, no add-on calls, no stream proxy, and no production repository changes. All clips are synthetic 12-second 640x360 test patterns with a 440 Hz tone; WebVTT captions are same-origin.
 
+## Hisense device validation — 21 December 2026
+
+- Device: 50A7100FTUK, firmware V0000.01.00F.P0220.
+- Public hosted copy of this 0.1 probe tested on the actual TV.
+- Browser user agent reports FreeBSD/Viera, Gecko/Firefox 68.0; this is the advertised identity, not conclusive proof of the underlying engine.
+- Browser viewport: 1280×720. MediaSource API present. HLS native capability: "maybe" (not yet tested).
+- All five clips report "Ended" and canPlayType "probably" in the photographed report. The manual check fields in the photo remain "?"; Sheraz separately confirmed all five played picture, sound and external subtitles successfully.
+
+| Fixture | Picture | Audio | WebVTT |
+|---|---|---|---|
+| MP4 H.264 / AAC | Pass | Pass | Pass |
+| MP4 H.265 / AAC | Pass | Pass | Pass |
+| MP4 H.264 / E-AC-3 | Pass | Pass | Pass |
+| MKV H.264 / AAC | Pass | Pass | Pass |
+| MKV H.264 / AC-3 | Pass | Pass | Pass |
+
+This establishes baseline native HTML5 playback with these synthetic 12-second 640×360 fixtures. It does not establish 1080p/4K, actual direct streams, long sessions, surround output, DTS/TrueHD, embedded subtitles, multiple audio tracks or HLS. Next: resolution/bitrate, sustained playback, seeking/remote navigation, direct authorised media and a separate Modern-style catalogue performance test. Blaupunkt validation pending.
+
 ## Private LAN test
 Download and extract the ZIP. From the extracted directory, run:
  
