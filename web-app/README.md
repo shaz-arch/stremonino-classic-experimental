@@ -98,3 +98,25 @@ Verification: node tests/account-media.test.js uses synthetic credentials/endpoi
 Settings > Stremio account > Sign in with QR code. Direct HTTPS GET to link.stremio.com/api/v2/create?type=Create; display returned Stremio-only HTTPS approval URL as a locally rendered QR (vendored MIT QR encoder, license included), and poll read?type=Read&code=… every three seconds. On approval, reuse the in-memory Stremio session key and read installed add-ons as before. No relay, third-party QR generator, saved credentials, or account changes. Polling is sequential, capped locally at 4.5 minutes, and cancelled if the user cancels or leaves Settings. On expiration/request failure, generate another code or use email/password. The code is transient; do not share a screenshot containing it. Direct browser CORS and Stremio service availability are required. Pairing endpoints are based on documented community use (https://github.com/NuvioMedia/NuvioMobile/issues/2596), not a published stability guarantee. Phone authentication is handled by Stremio. Existing provider and playback logic unchanged.
 
 Verification: node tests/account-media.test.js and node tests/qr-account.test.js pass; simulated QR generation, pending polling, approval, add-on import, cancellation, unsafe-link rejection, and existing password flow. Actual phone approval and VIDAA browser compatibility remain to test.
+
+## Web 0.8 — Modern catalogue and account library block
+
+The confirmed 0.7 QR sign-in/direct playback baseline is retained. Version 0.8 adds
+session-only installed catalogue manifests, bounded Browse/Films/Shows shelves,
+a paged Index, catalogue genre and skip controls where advertised, add-on search,
+provider-aware title metadata, read-only Stremio library and continue watching,
+watched indicators for films/local episodes, and provider filtering/Play first on
+the existing source drawer. Cinemeta remains the fallback.
+
+Account library uses the same datastoreGet read contract as Modern. No datastorePut
+or account writes are performed. Millisecond offsets become seconds; the next
+episode sentinel is not treated as a seek. Local playback progress is merged
+in memory by latest update, and imported data/credentials do not enter local
+storage. Account manifests may fail browser CORS; only HTTPS/direct web-ready
+streams are supported. Full episode watched bitfield, write-back, persistent
+account sessions, custom folders/layouts and advanced Modern features are not
+ported. Limit catalogue requests/visible rows to suit the older TV browser.
+Original Android Modern and Classic repositories remain unchanged.
+
+Tests: node tests/account-media.test.js; node tests/qr-account.test.js;
+node tests/catalogue.test.js. Real account catalogues/library require on-TV testing.

@@ -20,9 +20,10 @@ function fetchAddons(token,done){
  var addons=Array.isArray(result)?result:result&&result.addons;
  if(!Array.isArray(addons))return done('Stremio returned an unexpected add-on collection.');
  stats=window.StremoninoMedia.syncAccountAddons(addons);done(null,stats);
+ if(window.StremoninoCatalogue){window.StremoninoCatalogue.setAddons(addons);request('datastoreGet',{authKey:key,collection:'libraryItem',ids:[],all:true},function(error,records){if(token===generation)window.StremoninoCatalogue.setLibrary(records,error);});}
  });
 }
-function disconnect(){generation++;pairing=false;clearTimeout(pollTimer);pollTimer=null;var x=pending;pending=null;if(x)try{x.abort();}catch(e){}key='';stats=null;window.StremoninoMedia.clearAccountAddons();}
+function disconnect(){generation++;pairing=false;clearTimeout(pollTimer);pollTimer=null;var x=pending;pending=null;if(x)try{x.abort();}catch(e){}key='';stats=null;window.StremoninoMedia.clearAccountAddons();if(window.StremoninoCatalogue)window.StremoninoCatalogue.clear();}
 function login(email,password,done){
  disconnect();var token=generation;
  pending=request('login',{type:'Login',email:email,password:password},function(err,result){
