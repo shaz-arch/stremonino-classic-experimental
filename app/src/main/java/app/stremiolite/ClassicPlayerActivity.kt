@@ -50,7 +50,7 @@ class ClassicPlayerActivity : Activity() {
             Intent(context, ClassicPlayerActivity::class.java)
                 .putExtra("url", url).putExtra("title", title).putExtra("startAt", startAt)
                 .putStringArrayListExtra("languages", ArrayList(languages))
-                .putBooleanExtra("subtitles_off", subtitlesOff)
+                .putExtra("subtitles_off", subtitlesOff)
                 .putParcelableArrayListExtra("subtitles", ArrayList(subtitles.take(3).map { sub ->
                     Bundle().apply { putString("url", sub.url); putString("lang", sub.lang); putString("addon", sub.addon) }
                 }))
