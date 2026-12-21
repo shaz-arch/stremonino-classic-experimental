@@ -152,3 +152,22 @@ two cover compressed watched data with Node zlib interoperability, retained reco
 stale progress refusal, mocked read-before-write, layout and opt-in storage. No
 real account writes were performed during development. Actual device/account
 compatibility needs testing; the original Android projects remain read-only.
+
+## Web 1.0 — Basket and You
+
+The Modern-inspired Basket is now first in the rail and optionally the startup
+screen (default still Browse). Basket supports up to 300 saved titles and 20 local
+lists, including rename, move, delete-list-without-deleting-titles, sort, and pages.
+Continue Watching is also accessible from Basket. You shows actual local viewing
+activity, explicit personal 1–10 ratings, genre affinity from high vs low scores,
+library count and a lightweight For you list from already-loaded catalogues.
+No Gemini/TMDB credentials or third-party inference; recommendations are local
+and are not the full Android Taste Labs algorithm. Ratings, lists and startup
+preferences are only on this browser. Existing Basket contents are retained.
+Local history stores up to 200 recent video records and creates a next-episode
+marker on completion, keeping individual watched records. No automatic account
+writes; explicit 0.9 account actions and trusted-TV login retained. Original
+Android repositories are read-only.
+
+Tests: existing five plus tests/personal.test.js (lists, rating model, storage
+privacy, next episode, history). Actual VIDAA remote/account testing still needed.
