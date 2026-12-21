@@ -19,14 +19,18 @@ jobs:
           set -euo pipefail
           if ! command -v ffmpeg >/dev/null; then sudo apt-get update && sudo apt-get install -y ffmpeg; fi
           node --check web-vidaa/player.js
+          node --check web-vidaa/advanced.js
+          node --check web-vidaa/catalogue.js
           python3 -m py_compile web-vidaa/serve.py
           bash web-vidaa/generate-media.sh
+          bash web-vidaa/generate-stage31.sh
+          python3 web-vidaa/generate-posters.py
       - name: Package independent web application
         run: |
           set -euo pipefail
           mkdir -p probe/public
-          cp web-vidaa/{index.html,style.css,player.js} probe/public/
-          cp -r web-vidaa/media probe/public/
+          cp web-vidaa/{index.html,style.css,player.js,advanced.html,advanced.js,catalogue.html,catalogue.js} probe/public/
+          cp -r web-vidaa/media web-vidaa/posters probe/public/
           cp web-vidaa/{README.md,serve.py} probe/
           (cd probe && zip -qr ../stremonino-vidaa-probe.zip .)
           unzip -t stremonino-vidaa-probe.zip
