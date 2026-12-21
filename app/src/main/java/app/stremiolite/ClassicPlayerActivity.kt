@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -13,6 +14,7 @@ import android.view.WindowManager
 import android.widget.Toast
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Tracks
 import androidx.media3.common.Player as MediaPlayer
@@ -24,8 +26,9 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.ui.PlayerView
+import java.io.File
 
-/** Stage 1.2: a single native player with Modern's optional software audio extension. */
+/** Stage 2: single native player with validated local subtitles and optional software audio. */
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 class ClassicPlayerActivity : Activity() {
     companion object {
@@ -42,15 +45,20 @@ class ClassicPlayerActivity : Activity() {
             ?: "No internal playback checked yet."
 
         fun request(context: Context, url: String, title: String, startAt: Long,
-                    languages: List<String>): Intent =
+                    languages: List<String>, subtitles: List<Sub> = emptyList(),
+                    subtitlesOff: Boolean = languages.isEmpty()): Intent =
             Intent(context, ClassicPlayerActivity::class.java)
                 .putExtra("url", url).putExtra("title", title).putExtra("startAt", startAt)
                 .putStringArrayListExtra("languages", ArrayList(languages))
+                .putBooleanExtra("subtitles_off", subtitlesOff)
+                .putParcelableArrayListExtra("subtitles", ArrayList(subtitles.take(3).map { sub ->
+                    Bundle().apply { putString("url", sub.url); putString("lang", sub.lang); putString("addon", sub.addon) }
+                }))
 
         fun test(context: Context) {
             // Bundled test clip; no account login, watch record or network is needed.
             context.startActivity(request(context, "asset:///test-clip.mp4", "Internal player test",
-                0L, emptyList()))
+                0L, listOf("en", "eng")).putExtra("bundled_subtitles", true))
         }
     }
 
@@ -62,6 +70,10 @@ class ClassicPlayerActivity : Activity() {
     private var failed = false
     private var lastAudioReport: String? = null
     private var audioModeUsed = "Modern (native first)"
+    @Volatile private var subtitleCancelled = false
+    private var subtitleDir: File? = null
+    private var externalSubtitlesAttached = false
+    private var retriedWithoutSubtitles = false
     private val tick = object : Runnable {
         override fun run() {
             saveResult()
@@ -83,6 +95,7 @@ class ClassicPlayerActivity : Activity() {
 
         val view = PlayerView(this).apply {
             useController = true
+            setShowSubtitleButton(true)
             controllerShowTimeoutMs = 4000
             setShutterBackgroundColor(android.graphics.Color.BLACK)
             isFocusable = true
@@ -103,11 +116,12 @@ class ClassicPlayerActivity : Activity() {
                     else DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
             // Match Modern's selector setup before constructing the player.
             val langs = intent.getStringArrayListExtra("languages").orEmpty()
+            val subtitlesOff = intent.getBooleanExtra("subtitles_off", langs.isEmpty())
             val tracks = DefaultTrackSelector(this).apply {
                 parameters = buildUponParameters()
                     .setPreferredAudioLanguages("en", "eng")
                     .setPreferredTextLanguages(*langs.toTypedArray())
-                    .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, langs.isEmpty())
+                    .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, subtitlesOff)
                     .build()
             }
             val p = ExoPlayer.Builder(this, renderers)
@@ -134,20 +148,97 @@ class ClassicPlayerActivity : Activity() {
                 }
 
                 override fun onPlayerError(error: PlaybackException) {
+                    // A failed sidecar must not prevent the video from starting. Retry once,
+                    // with embedded text only, and then use the normal failure path.
+                    if (!started && externalSubtitlesAttached && !retriedWithoutSubtitles) {
+                        retriedWithoutSubtitles = true
+                        externalSubtitlesAttached = false
+                        Toast.makeText(this@ClassicPlayerActivity, "Retrying without downloaded subtitles", Toast.LENGTH_SHORT).show()
+                        p.setMediaItem(MediaItem.fromUri(url), intent.getLongExtra("startAt", 0L).coerceAtLeast(0L))
+                        p.prepare()
+                        return
+                    }
                     failed = true
                     Toast.makeText(this@ClassicPlayerActivity,
                         "Internal player: " + error.errorCodeName, Toast.LENGTH_LONG).show()
                     finish()
                 }
             })
-            p.setMediaItem(MediaItem.fromUri(url), intent.getLongExtra("startAt", 0L).coerceAtLeast(0L))
-            p.prepare()
             p.playWhenReady = true
+            prepareWithSubtitles(p, url, subtitlesOff)
             main.post(tick)
         } catch (e: Exception) {
             failed = true
             Toast.makeText(this, "Internal player could not open", Toast.LENGTH_LONG).show()
             finish()
+        }
+    }
+
+    /** Modern's validated-download path, without UI or shared-core changes. */
+    @Suppress("DEPRECATION")
+    private fun prepareWithSubtitles(p: ExoPlayer, url: String, off: Boolean) {
+        val position = intent.getLongExtra("startAt", 0L).coerceAtLeast(0L)
+        fun open(configs: List<MediaItem.SubtitleConfiguration>) {
+            if (subtitleCancelled || isFinishing || player !== p) return
+            externalSubtitlesAttached = configs.isNotEmpty()
+            p.setMediaItem(MediaItem.Builder().setUri(url).setSubtitleConfigurations(configs).build(), position)
+            p.prepare()
+        }
+
+        if (off) { open(emptyList()); return }
+        if (intent.getBooleanExtra("bundled_subtitles", false)) {
+            open(listOf(MediaItem.SubtitleConfiguration.Builder(Uri.parse("asset:///test-subtitles.srt"))
+                .setMimeType(MimeTypes.APPLICATION_SUBRIP).setLanguage("en")
+                .setLabel("English · bundled test").setSelectionFlags(C.SELECTION_FLAG_DEFAULT).build()))
+            return
+        }
+        val candidates = intent.getParcelableArrayListExtra<Bundle>("subtitles").orEmpty().mapNotNull { b ->
+            val link = b.getString("url") ?: return@mapNotNull null
+            Sub(link, b.getString("lang").orEmpty(), b.getString("addon").orEmpty())
+        }.distinctBy { it.url }.take(3)
+        if (candidates.isEmpty()) { open(emptyList()); return }
+
+        // Unique private cache prevents collisions with other launches or VLC's subtitle files.
+        val dir = File(File(cacheDir, "internal-subtitles"), java.util.UUID.randomUUID().toString())
+        subtitleDir = dir
+        Toast.makeText(this, "Getting subtitles…", Toast.LENGTH_SHORT).show()
+        Net.async({
+            val configs = mutableListOf<MediaItem.SubtitleConfiguration>()
+            for ((index, sub) in candidates.withIndex()) {
+                if (subtitleCancelled) break
+                val got = runCatching { SubtitleFile.fetchFirst(listOf(sub.url)) }.getOrNull() ?: continue
+                if (subtitleCancelled || got.bytes.size > 5 * 1024 * 1024) continue
+                val config = runCatching {
+                    dir.mkdirs()
+                    val f = File(dir, "$index." + got.ext).apply { writeBytes(got.bytes) }
+                    val mime = when (got.ext) {
+                        "vtt" -> MimeTypes.TEXT_VTT
+                        "ass" -> MimeTypes.TEXT_SSA
+                        else -> MimeTypes.APPLICATION_SUBRIP
+                    }
+                    MediaItem.SubtitleConfiguration.Builder(Uri.fromFile(f))
+                        .setMimeType(mime).setLanguage(sub.lang)
+                        .setLabel(Languages.name(sub.lang) + " · " + sub.addon + " #" + (index + 1))
+                        .setSelectionFlags(if (configs.isEmpty()) C.SELECTION_FLAG_DEFAULT else 0).build()
+                }.getOrNull()
+                if (config != null) configs += config
+            }
+            configs.toList()
+        }) { result ->
+            if (subtitleCancelled || isFinishing || player !== p) {
+                dir.deleteRecursively()
+                return@async
+            }
+            val configs = result.getOrNull().orEmpty()
+            Toast.makeText(this, if (configs.isEmpty()) "No subtitle files could be loaded; trying embedded text"
+                else "Subtitle files loaded: ${configs.size}", Toast.LENGTH_SHORT).show()
+            try {
+                open(configs)
+            } catch (e: Exception) {
+                failed = true
+                Toast.makeText(this, "Internal player could not open", Toast.LENGTH_LONG).show()
+                finish()
+            }
         }
     }
 
@@ -236,9 +327,12 @@ class ClassicPlayerActivity : Activity() {
     }
 
     override fun onDestroy() {
+        subtitleCancelled = true
         main.removeCallbacksAndMessages(null)
         picture?.player = null
         player?.release()
+        subtitleDir?.deleteRecursively()
+        subtitleDir = null
         picture = null
         player = null
         super.onDestroy()
