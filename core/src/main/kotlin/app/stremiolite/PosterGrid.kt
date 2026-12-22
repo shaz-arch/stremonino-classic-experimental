@@ -82,6 +82,11 @@ object PosterLinks {
         Regex("tt\\d+").matches(id) -> "https://images.metahub.space/poster/small/$id/img"
         else -> ""
     }
+
+    private val hugeWide = Regex("original|w500|w780|w1280|w1920.*", RegexOption.IGNORE_CASE)
+    /** A wide picture (artwork, an episode's still) at [size], where the source has sizes. */
+    fun wide(url: String, size: String): String = if (!url.startsWith("http")) "" else
+        tmdb.replace(url) { m -> if (m.groupValues[3].equals(size, true) || !hugeWide.matches(m.groupValues[3])) m.value else m.groupValues[1] + size + m.groupValues[4] }
 }
 
 /** A Browse row as last seen, small enough to keep on the device, so it's there at once next time. */
@@ -115,7 +120,7 @@ class Smoothness {
     var bad = 0; private set
     var worst = 0L; private set
     private var last = 0L
-    private var presses = 0
+    var presses = 0; private set
     private var pressTotal = 0L
     var slowestPress = 0L; private set
     private var pressedAt = 0L

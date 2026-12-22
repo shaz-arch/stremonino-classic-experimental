@@ -3,15 +3,8 @@ package app.stremiolite
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
-import android.graphics.Color
-import android.graphics.Paint
-import android.graphics.Path
-import android.graphics.RectF
 import android.graphics.Typeface
-import android.text.TextPaint
-import android.text.TextUtils
 import android.view.KeyEvent
-import android.view.View
 
 /**
  * Modern's menu and Browse, for a stick too old for Modern: the whole screen is one view that draws
@@ -19,8 +12,10 @@ import android.view.View
  * Everything it opens is Classic's own screen.
  */
 @SuppressLint("ViewConstructor")
-class PosterHome(private val app: MainActivity, private val open: (Part) -> Unit) : View(app) {
-    enum class Part(val label: String) { BASKET("Basket"), BROWSE("Browse"), INDEX("Index"), SEARCH("Search"), YOU("You") }
+class PosterHome(app: MainActivity, private val open: (Part) -> Unit) : Board(app) {
+    enum class Part(val label: String, val icon: Icon) {
+        BASKET("Basket", Icon.BASKET), BROWSE("Browse", Icon.GRID), INDEX("Index", Icon.FOLDER), SEARCH("Search", Icon.SEARCH), YOU("You", Icon.YOU)
+    }
 
     private class Tile(
         val id: String, val name: String, val facts: String, val about: String, val poster: String,
@@ -44,20 +39,12 @@ class PosterHome(private val app: MainActivity, private val open: (Part) -> Unit
         /** It's drawn for a remote; a phone has Modern. */
         fun onTv(c: Context) = true
         fun set(c: Context, on: Boolean) = Profiles.prefsFor(c, "settings").edit().putBoolean("posterHome", on).apply()
-        fun slides(c: Context) = Profiles.prefsFor(c, "settings").getBoolean("posterSlide", false)
+        fun slides(c: Context) = Profiles.prefsFor(c, "settings").getBoolean("posterSlide", true)
         fun setSlides(c: Context, on: Boolean) = Profiles.prefsFor(c, "settings").edit().putBoolean("posterSlide", on).apply()
 
-        /** Modern's colours, for Classic's own screens too while this look is on. */
-        val THEME = Look.Theme("Modern", Color.rgb(14, 11, 7), Color.rgb(244, 235, 221), Color.rgb(179, 165, 142),
-            Color.rgb(242, 181, 63), Color.rgb(242, 181, 63), Color.rgb(26, 18, 6))
-        private val RAISED = Color.rgb(26, 21, 14)
-        private val BAR = Color.rgb(18, 14, 9)
-        private val LINE = Color.rgb(46, 38, 26)
         private const val MOST = 30      // posters in a row; "See all" opens the rest
 
         private var latest: java.lang.ref.WeakReference<PosterHome>? = null
-        /** The player is about to open: give it the pictures' memory. */
-        fun rest() { latest?.get()?.posters?.rest() }
 
         fun speed(app: MainActivity): Screen {
             val h = latest?.get()
@@ -71,7 +58,8 @@ class PosterHome(private val app: MainActivity, private val open: (Part) -> Unit
                 val mem = android.app.ActivityManager.MemoryInfo().also { (app.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager).getMemoryInfo(it) }
                 return listOf(
                     Row(info("Verdict", when {
-                        m.frames < 100 -> "move around Browse a bit more first"
+                        m.frames < 100 && m.presses < 20 -> "move around Browse a bit more first"
+                        m.frames < 100 -> if (m.averagePress <= 60) "quick" else if (m.averagePress <= 120) "fine" else "slow here"
                         m.evenPercent >= 90 && m.averagePress <= 60 -> "smooth"
                         m.evenPercent >= 70 && m.averagePress <= 120 -> "fine, a little uneven"
                         else -> "slow here: try Sliding off"
@@ -100,8 +88,6 @@ class PosterHome(private val app: MainActivity, private val open: (Part) -> Unit
         }
     }
 
-    // Drawn on a 1280-wide sheet, like the TV version; u is one of its dots.
-    private val u = resources.displayMetrics.widthPixels / 1280f
     private val pw = (150 * u).toInt()
     private val ph = (225 * u).toInt()
     private val step = pw + 16 * u
@@ -109,28 +95,17 @@ class PosterHome(private val app: MainActivity, private val open: (Part) -> Unit
     private val top = 262 * u
     private val pitch = 306 * u
 
-    private val space = font("space-bold.ttf", Typeface.DEFAULT_BOLD)
-    private val inter = font("inter-regular.ttf", Typeface.DEFAULT)
-    private fun font(n: String, other: Typeface) = runCatching { Typeface.createFromAsset(app.assets, "fonts/$n") }.getOrDefault(other)
-    private fun ink(size: Float, colour: Int, face: Typeface) = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textSize = size * u; color = colour; typeface = face }
     private val big = ink(38f, THEME.text, space)
     private val factsInk = ink(16f, THEME.title, Typeface.MONOSPACE)
     private val aboutInk = ink(17f, THEME.dim, inter)
     private val headInk = ink(23f, THEME.text, space)
     private val nameInk = ink(16f, THEME.dim, space)
-    private val badgeInk = ink(13f, THEME.text, Typeface.MONOSPACE)
     private val menuInk = ink(20f, THEME.text, space)
-    private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
-    private val picture = Paint()
-    private val box = RectF()
-
     private val grid = PosterGrid(7)
     private var lines: List<Line> = emptyList()
     private var y = -1f
     private var menuAt = -1          // -1: among the posters
     private var movedAt = 0L
-    private var lastFrame = 0L
     val smooth = Smoothness()
     private var marks: Map<String, String> = emptyMap()
     private var message = "Loading your rows…"
@@ -138,7 +113,7 @@ class PosterHome(private val app: MainActivity, private val open: (Part) -> Unit
 
     val posters = Posters(app.applicationContext, pw, ph, THEME.background) { invalidate() }
 
-    init { latest = java.lang.ref.WeakReference(this); setBackgroundColor(THEME.background) }
+    init { latest = java.lang.ref.WeakReference(this) }
 
     // ---- what's in it --------------------------------------------------------------------------
 
@@ -250,30 +225,17 @@ class PosterHome(private val app: MainActivity, private val open: (Part) -> Unit
         invalidate()
     }
 
-    fun shown() { smooth.pause(); warmed = false; slidesNow = slides(app); settle() }
-    fun close() { removeCallbacks(ahead); posters.close() }
+    override fun shown() { smooth.pause(); warmed = false; sliding = slides(app); settle() }
+    override fun rest() = posters.rest()
+    override fun close() { removeCallbacks(ahead); posters.close() }
 
     // ---- the remote ----------------------------------------------------------------------------
 
-    fun key(event: KeyEvent): Boolean {
-        val down = event.action == KeyEvent.ACTION_DOWN
-        val code = event.keyCode
-        val name = when (code) {
-            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT,
-            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_MEDIA_REWIND, KeyEvent.KEYCODE_MEDIA_FAST_FORWARD,
-            KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_MEDIA_PLAY -> code
-            else -> return false
-        }
-        if (name == KeyEvent.KEYCODE_BACK) {
-            // From the posters to the menu; from the menu, out (on key-up, as everywhere in Classic).
-            if (!down) { if (menuAt < 0) { menuAt = Part.BROWSE.ordinal; invalidate() } else app.back() }
-            return true
-        }
-        if (!down) return true
-        if (name != KeyEvent.KEYCODE_DPAD_CENTER && name != KeyEvent.KEYCODE_ENTER) smooth.pressed(System.currentTimeMillis())
-        if (menuAt >= 0) menuKey(name, event.repeatCount) else gridKey(name, event.repeatCount)
-        invalidate()
-        return true
+    override fun back() { if (menuAt < 0) menuAt = Part.BROWSE.ordinal else app.back() }
+
+    override fun press(code: Int, repeats: Int) {
+        if (code != KeyEvent.KEYCODE_DPAD_CENTER && code != KeyEvent.KEYCODE_ENTER) smooth.pressed(System.currentTimeMillis())
+        if (menuAt >= 0) menuKey(code, repeats) else gridKey(code, repeats)
     }
 
     private fun menuKey(k: Int, repeats: Int) {
@@ -308,46 +270,18 @@ class PosterHome(private val app: MainActivity, private val open: (Part) -> Unit
 
     // ---- drawing -------------------------------------------------------------------------------
 
-    private fun cut(t: String, p: TextPaint, w: Float) = TextUtils.ellipsize(t, p, w, TextUtils.TruncateAt.END).toString()
-
-    private fun wrap(t: String, p: TextPaint, w: Float, most: Int): List<String> {
-        val out = ArrayList<String>()
-        var rest = t.replace(Regex("\\s+"), " ").trim()
-        while (rest.isNotEmpty() && out.size < most) {
-            if (out.size == most - 1) { out += cut(rest, p, w); break }
-            var n = p.breakText(rest, true, w, null)
-            if (n < rest.length) rest.lastIndexOf(' ', n).takeIf { it > 0 }?.let { n = it }
-            out += rest.substring(0, n).trim()
-            rest = rest.substring(n).trim()
-        }
-        return out
-    }
-
     // The words at the top are worked out once per title, not on every frame.
     private var headFor: Tile? = null
     private var headName = ""
     private var headFacts = ""
     private var headAbout: List<String> = emptyList()
 
-    /** [now] eased towards [to]: quick at first, then settling. */
-    private fun ease(now: Float, to: Float, ms: Long): Float {
-        if (now < 0 || !sliding) return to
-        val next = now + (to - now) * (1f - Math.exp(-ms / 55.0).toFloat())
-        return if (Math.abs(to - next) < 0.75f) to else next
-    }
-    private var sliding = true
-
     override fun onDraw(c: Canvas) {
-        val now = System.currentTimeMillis()
-        val ms = (now - lastFrame).coerceIn(8, 48)
-        lastFrame = now
-        sliding = slidesNow
-        var moving = false
+        val now = frame()
         val wide = width.toFloat()
 
         val wantY = grid.row * pitch
-        y = ease(y, wantY, ms)
-        if (y != wantY) moving = true
+        y = ease(y, wantY)
 
         c.save()
         c.clipRect(80 * u, top - 46 * u, wide, height.toFloat())
@@ -355,8 +289,7 @@ class PosterHome(private val app: MainActivity, private val open: (Part) -> Unit
             val ly = top + r * pitch - y
             if (ly > height || ly + ph + 60 * u < top - 46 * u) return@forEachIndexed
             val wantX = grid.first(r) * step
-            l.x = ease(l.x, wantX, ms)
-            if (l.x != wantX) moving = true
+            l.x = ease(l.x, wantX)
             c.drawText(l.name, leftEdge, ly - 18 * u, headInk)
             if (l.tiles.isEmpty()) {
                 fill.color = RAISED
@@ -381,17 +314,12 @@ class PosterHome(private val app: MainActivity, private val open: (Part) -> Unit
         if (moving) postInvalidateOnAnimation()
     }
 
-    private var slidesNow = slides(app)
-
     private fun focusBox(c: Canvas) {
         val l = lines.getOrNull(grid.row) ?: return
         if (l.tiles.isEmpty()) return
         val x = Math.round(leftEdge + grid.column() * step - l.x).toFloat()
         val ly = Math.round(top + grid.row * pitch - y).toFloat()
-        stroke.color = THEME.text
-        stroke.strokeWidth = 4 * u
-        box.set(x - 5 * u, ly - 5 * u, x + pw + 5 * u, ly + ph + 5 * u)
-        c.drawRoundRect(box, 15 * u, 15 * u, stroke)
+        ring(c, x, ly, pw.toFloat(), ph.toFloat(), 11 * u)
     }
 
     private fun tileAt(c: Canvas, t: Tile, fx: Float, fy: Float) {
@@ -408,19 +336,8 @@ class PosterHome(private val app: MainActivity, private val open: (Part) -> Unit
             said.forEachIndexed { i, s -> c.drawText(s, x + (pw - nameInk.measureText(s)) / 2, ty + ph * 0.45f + i * 21 * u, nameInk) }
         }
         val badge = t.note.ifEmpty { Queue.word(marks[t.id]) }
-        if (badge.isNotEmpty()) {
-            val s = if (badgeInk.measureText(badge) > pw - 30 * u) cut(badge, badgeInk, pw - 30 * u) else badge
-            fill.color = Color.argb(230, 14, 11, 7)
-            box.set(x + 8 * u, ty + 8 * u, x + 22 * u + badgeInk.measureText(s), ty + 32 * u)
-            c.drawRoundRect(box, 5 * u, 5 * u, fill)
-            c.drawText(s, x + 15 * u, ty + 25 * u, badgeInk)
-        }
-        if (t.part > 0) {
-            fill.color = Color.argb(230, 14, 11, 7)
-            c.drawRect(x, ty + ph - 6 * u, x + pw, ty + ph, fill)
-            fill.color = THEME.title
-            c.drawRect(x, ty + ph - 6 * u, x + pw * t.part.coerceIn(0f, 1f), ty + ph, fill)
-        }
+        if (badge.isNotEmpty()) badge(c, badge, x + 8 * u, ty + 8 * u, pw - 30 * u)
+        if (t.part > 0) bar(c, x, ty + ph, pw.toFloat(), t.part)
     }
 
     private fun heading(c: Canvas, wide: Float) {
@@ -456,31 +373,8 @@ class PosterHome(private val app: MainActivity, private val open: (Part) -> Unit
                 c.drawRoundRect(box, 11 * u, 11 * u, fill)
             }
             val ink = if (lit) THEME.barText else THEME.text
-            icon(c, p, 40 * u, cy, ink)
+            icon(c, p.icon, 40 * u, cy, ink)
             if (inIt) { menuInk.color = ink; c.drawText(p.label, 78 * u, cy + 7 * u, menuInk) }
         }
-    }
-
-    private val basket = Path().apply {
-        moveTo(-10 * u, -3 * u); lineTo(10 * u, -3 * u); lineTo(7.5f * u, 9 * u); lineTo(-7.5f * u, 9 * u); close()
-        moveTo(-6 * u, -3 * u); lineTo(-1.5f * u, -10 * u); moveTo(6 * u, -3 * u); lineTo(1.5f * u, -10 * u)
-    }
-    private val folder = Path().apply {
-        moveTo(-10 * u, 8 * u); lineTo(-10 * u, -8 * u); lineTo(-3 * u, -8 * u); lineTo(0f, -5 * u); lineTo(10 * u, -5 * u); lineTo(10 * u, 8 * u); close()
-    }
-
-    private fun icon(c: Canvas, p: Part, x: Float, cy: Float, ink: Int) {
-        stroke.color = ink
-        stroke.strokeWidth = 2 * u
-        c.save()
-        c.translate(x, cy)
-        when (p) {
-            Part.BASKET -> c.drawPath(basket, stroke)
-            Part.INDEX -> c.drawPath(folder, stroke)
-            Part.BROWSE -> for (a in 0..1) for (b in 0..1) { val l = (-9 + a * 11) * u; val t = (-9 + b * 11) * u; c.drawRect(l, t, l + 7 * u, t + 7 * u, stroke) }
-            Part.SEARCH -> { c.drawCircle(-2 * u, -2 * u, 7 * u, stroke); c.drawLine(3 * u, 3 * u, 9 * u, 9 * u, stroke) }
-            Part.YOU -> { c.drawCircle(0f, 0f, 10 * u, stroke); c.drawCircle(0f, -3 * u, 3.2f * u, stroke); box.set(-6 * u, 2 * u, 6 * u, 13 * u); c.drawArc(box, 200f, 140f, false, stroke) }
-        }
-        c.restore()
     }
 }
