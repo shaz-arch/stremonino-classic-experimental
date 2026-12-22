@@ -304,7 +304,7 @@ object Home {
         return rows
     }
 
-    private fun continueScreen(app: MainActivity): Screen {
+    internal fun continueScreen(app: MainActivity): Screen {
         lateinit var screen: Screen
         fun build(): List<Row> {
             val list = History.continueWatching(app)
@@ -337,7 +337,7 @@ object Home {
         return screen
     }
 
-    private fun libraryScreen(app: MainActivity): Screen {
+    internal fun libraryScreen(app: MainActivity): Screen {
         lateinit var screen: Screen
         fun build(): List<Row> {
             val list = History.library(app)
@@ -391,7 +391,7 @@ object Home {
         return s
     }
 
-    private fun watchedScreen(app: MainActivity): Screen {
+    internal fun watchedScreen(app: MainActivity): Screen {
         lateinit var screen: Screen
         val day = java.text.SimpleDateFormat("d MMM yyyy", java.util.Locale.UK)
         fun build(): List<Row> {
