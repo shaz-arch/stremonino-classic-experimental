@@ -88,6 +88,12 @@ object Streams {
             }
         }
 
+        /** The same choices as [picker], for the light screens' panel. */
+        fun choices(after: () -> Unit): List<Board.Choice> = listOf(Board.Choice({ "Off" }, { chosen == null }) { chosen = null; userPicked = true; after() }) +
+            subs.sortedBy { if (Subtitles.matches(it, lang)) 0 else 1 }.map { sub ->
+                Board.Choice({ Subtitles.languageName(sub.lang) + " · " + sub.addon }, { sub === chosen }) { chosen = sub; userPicked = true; after() }
+            }
+
         fun picker(app: MainActivity, after: () -> Unit): Screen {
             val pick = mutableListOf(Row("Off", action = { chosen = null; userPicked = true; app.back(); after() }))
             subs.sortedBy { if (Subtitles.matches(it, lang)) 0 else 1 }.forEach { sub ->
@@ -108,6 +114,7 @@ object Streams {
         lateinit var subs: SubPick
         lateinit var rebuild: () -> Unit
         val subRow = Row("Subtitles", opens = { subs.picker(app) { rebuild() } })
+        subRow.choices = { subs.choices { rebuild() } }
         var started = false
         var checking = false
         val broken = mutableSetOf<Stream>()
@@ -129,6 +136,7 @@ object Streams {
                 compareBy<Stream>({ if (scores[it] != null) 0 else 1 }, { -(scores[it] ?: 0.0) }, { if (it.cached == false) 1 else 0 }, { -it.rank }, { it.order })
             )
             val star = sorted.firstOrNull { scores[it] != null && it !in broken }
+            screen.busy = !fetch.done
             val rows = mutableListOf(summary, subRow)
             fetch.failsafeLine()?.let { rows += Row(it) }
             fetch.links.forEach { (label, url) -> rows += LinkOut.row(app, "↗ $label", label, url) }
@@ -150,10 +158,10 @@ object Streams {
                         if (r.getOrDefault(false)) app.toast("That release has no playable video. Pick another.")
                         else Player.play(app, s.url, title, listOfNotNull(subs.chosen), watch = watch, internalSubs = subs.internalCandidates(), subtitlesOff = subs.internalOff(), startAt = freshStart(app, watch, startAt))
                     }
-                })
+                }).also { it.stream = s; it.kind = if (s in broken) "out" else if (s === star) "flag:PLAY BEST'S PICK" else "" }
             }
             val firstStream = rows.size - sorted.size
-            val wasOnHeader = app.cursor() < firstStream
+            val wasOnHeader = StreamBoard.untouched(screen) ?: (app.cursor() < firstStream)
             screen.rows = rows
             // Keep the cursor on the first stream while results are still arriving.
             if (wasOnHeader && sorted.isNotEmpty()) screen.moveTo = firstStream
@@ -161,6 +169,7 @@ object Streams {
         }
 
         screen = Screen(title, listOf(summary))
+        StreamBoard.list(app, screen, "Streams", title)
         screen.onShow = {
             if (!started) {
                 started = true
@@ -205,6 +214,8 @@ object Streams {
 
         fun rows(): List<Row> {
             val list = mutableListOf(status)
+            pickRow.stream = picked
+            screen.busy = picked == null && !nothingPlays
             // A film with nothing that plays: one press puts it in Waiting, checked until a stream turns up.
             if (nothingPlays && type == "movie" && !Waiting.has(app, id)) list += Row("Tell me when a stream is available", "►", action = {
                 Waiting.add(app, WaitingList.Entry(id, type, title, "", 0))
@@ -221,7 +232,7 @@ object Streams {
                     app.toast("Added to Next watch"); screen.rows = rows(); app.refresh(screen)
                 })
             }
-            if (fetch.done) list += Row("Why this stream?", "►", opens = { why(fetch, minutes, picked, tried, prefer) })
+            if (fetch.done) list += Row("Why this stream?", "►", opens = { why(app, fetch, minutes, picked, tried, prefer) })
             list += Row("────────────────────")
             // Back from the player part-way: carry on from there. "Play" once it's finished.
             val resume = if (played && watch != null) History.resumeAt(app, watch.videoId).takeIf { it > 0 } else null
@@ -348,6 +359,7 @@ object Streams {
         }
 
         screen = Screen("Play: $title", listOf(status))
+        StreamBoard.stage(app, screen, title, watch?.id ?: id)
         screen.onShow = {
             active = true
             if (!started) {
@@ -366,7 +378,8 @@ object Streams {
                     else -> "Stopped at ${History.clock(p.position)}" + (if (p.duration > 0) " of ${History.clock(p.duration)}" else "")
                 }
                 screen.rows = rows()
-                screen.moveTo = 0
+                // Ready on Resume (or Play) when it's drawn as buttons; Classic's text starts at the top.
+                screen.moveTo = if (screen.board != null) screen.rows.indexOfFirst { it.label.startsWith("Resume") || it.label.startsWith("Play") }.coerceAtLeast(0) else 0
                 app.refresh(screen)
             }
         }
@@ -384,7 +397,7 @@ object Streams {
         if (startAt > 0 && watch != null) History.resumeAt(app, watch.videoId).takeIf { it > 0 } ?: startAt else startAt
 
     /** Every stream Play best considered, best score first, and why any were left out. */
-    private fun why(fetch: StreamFetch, minutes: Double, picked: Stream?, tried: Set<Stream>, prefer: Pref? = null): Screen {
+    private fun why(app: MainActivity, fetch: StreamFetch, minutes: Double, picked: Stream?, tried: Set<Stream>, prefer: Pref? = null): Screen {
         // Scored as Play best did, with the nudge towards last episode's release.
         val scored = fetch.found.map { s -> s to Best.score(s, minutes)?.let { it + Best.match(s, prefer) } }
         val rows = mutableListOf<Row>()
@@ -405,12 +418,13 @@ object Streams {
             }
             val same = if (prefer != null && prefer.group.isNotEmpty() && s.group == prefer.group) "  = last release" else ""
             rows += Row("${sc!!.toInt().toString().padStart(4)}  ${s.summary}", s.addon + (if (s.group.isNotEmpty()) " · ${s.group}" else "") + same + mark)
+                .also { r -> r.stream = s; if (s === picked) r.kind = "flag:PICKED"; else if (s in tried) r.kind = "out"; if (PosterHome.on(app)) r.detail = "score ${sc.toInt()} · " + r.detail.replace("  ◄ picked", "") }
         }
         val out = scored.filter { it.second == null }
         if (out.isNotEmpty()) {
             rows += Row("──── Left out ────")
-            out.forEach { (s, _) -> rows += Row("      ${s.summary}", Best.whyOut(s)) }
+            out.forEach { (s, _) -> rows += Row("      ${s.summary}", Best.whyOut(s)).also { it.stream = s; it.kind = "out" } }
         }
-        return Screen("Why this stream?", rows)
+        return Screen("Why this stream?", rows).also { StreamBoard.list(app, it, "Why this stream?", "Highest score first") }
     }
 }

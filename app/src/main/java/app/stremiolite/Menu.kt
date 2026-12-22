@@ -20,6 +20,12 @@ class Row(
 ) {
     /** What the line is for, where another screen needs to find it ("next", "favourite", "follow"…). */
     var kind: String = ""
+
+    /** The stream this line is about, for the light screens to lay out. */
+    var stream: Stream? = null
+
+    /** Its choices, where a light screen can show them in a panel at the side. */
+    var choices: (() -> List<Board.Choice>)? = null
 }
 
 /** One text screen: a title and a vertical list of rows. */
@@ -52,6 +58,9 @@ class Screen(
 
     /** Drawn instead of the list, and given the remote (the light poster screens). */
     var board: Board? = null
+
+    /** Still looking for something (the light screens show it). */
+    var busy: Boolean = false
 }
 
 
