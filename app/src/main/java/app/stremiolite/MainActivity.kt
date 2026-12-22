@@ -103,7 +103,17 @@ class MainActivity : Activity() {
         }
         Net.init(this)
         if (Account.authKey(this) == null) { Profiles.add(this, "Test", "key", ""); applyLook()
-            History.record(this, History.Watch("tt9000001", "series", "Harbour Lights", "2024", "tt9000001:2:4", "S02E04 The Tide", "50 min", null, null), 1_500_000L, 3_000_000L, false) }
+            History.record(this, History.Watch("tt9000001", "series", "Harbour Lights", "2024", "tt9000001:2:4", "S02E04 The Tide", "50 min", null, null), 1_500_000L, 3_000_000L, false)
+            fun e(i: Int, n: String) = NextWatch.Entry("tt80%05d".format(i), "movie", n, "2025")
+            History.record(this, History.Watch("tt8000033", "movie", "Winter House", "2023", "tt8000033", "", "110 min", null, null), 2_400_000L, 6_600_000L, false)
+            for ((i, n) in listOf(1 to "Paper House", 2 to "Paper Road", 9 to "Glass House")) NextList.add(this, e(i, n))
+            for ((i, n) in listOf(20 to "Harbour Game", 21 to "Harbour Tide", 40 to "Copper Moon", 41 to "Copper House")) BasketList.add(this, e(i, n))
+            Waiting.add(this, WaitingList.Entry("tt8000050", "movie", "Second Road", "2026", 0)); Waiting.add(this, WaitingList.Entry("tt8000051", "movie", "Second Letters", "2026", System.currentTimeMillis(), false, 0.0, "", "1080p WEB-DL"))
+            Follow.follow(this, "tt9000001", "Harbour Lights"); Follow.followFilms(this, listOf(Following.Film("tt8000060", "Orchard Letters", "2027", "in cinemas 12 Feb")))
+            History.putRemote(this, Pinned.with(null, e(9, "Glass House")))
+            History.putRemote(this, MyLists.made(null, "Morning shows")); val l = MyLists.parse(History.rawRemote(this, MyLists.ID)).first()
+            History.putRemote(this, MyLists.withTitle(null, l, e(12, "Glass Letters")))
+            History.putRemote(this, Tiers.set(null, "tt8000033", "movie", "Winter House", Tiers.MAIN, emptySet())) }
         push(
             when {
                 Profiles.all(this).size > 1 -> Profiles.chooser(this)   // "Who's watching?"
