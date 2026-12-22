@@ -246,7 +246,7 @@ class PosterHome(app: MainActivity, private val open: (Part) -> Unit) : Board(ap
             Line("key$i", "", null, Kind.KEYS).also { l -> l.state = 2; l.tiles = k.map { ch -> key(ch.toString()) { type(ch.toString()) } } }
         } + Line("keys", "", null, Kind.WIDEKEYS).also { l ->
             l.state = 2
-            l.tiles = listOfNotNull(key("Space") { type(" ") }, key("Delete") { typed = typed.dropLast(1) }, key("Clear") { typed = "" }, key("Search") { find(typed) },
+            l.tiles = listOfNotNull(key("Space") { type(" ") }, key("Delete") { typed = typed.dropLast(1) }, key("Search") { find(typed) }, key("Clear") { typed = "" },
                 if (Voice.available(app)) key("Speak") { Voice.listen(app) } else null, key("On my phone") { Search.start(app) },
                 if (Settings.geminiKey(app).isNotBlank()) key("Ask AI") { Search.askAi(app) } else null)
         }
