@@ -31,3 +31,7 @@ import os; os.makedirs("media/meta/series",exist_ok=True)
 json.dump({"meta":{"id":"tt9000001","type":"series","name":"Harbour Lights","releaseInfo":"2024-","imdbRating":"8.1","runtime":"50 min","genres":["Drama","Mystery","Thriller"],"cast":["Ann Example","Bo Sample","Cy Person"],"director":["Dee Maker"],"description":"In a harbour town where the lighthouse has been dark for a year, four neighbours start noticing signals from an empty boat. A made-up show, used only to try the screen out with enough words to fill three lines of the page properly.","poster":"http://10.0.2.2:8000/p/7.jpg","background":"http://10.0.2.2:8000/p/bg.jpg","videos":vids}},open("media/meta/series/tt9000001.json","w"))
 for i in range(80):
     f="media/meta/movie/tt80%05d.json"%i; o=json.load(open(f)); o["meta"]["background"]="http://10.0.2.2:8000/p/bg.jpg"; o["meta"]["cast"]=["Ann Example","Bo Sample"]; json.dump(o,open(f,"w"))
+
+o=json.load(open("media/meta/movie/tt8000001.json"))
+first=json.load(open("media/catalog/movie/r0.json"))["metas"][1]["id"]
+f="media/meta/movie/%s.json"%first; o=json.load(open(f)); o["meta"]["name"]+=" Collection"; o["meta"]["videos"]=[{"id":"tt80%05d"%i,"title":names[i],"released":"%d-05-01T00:00:00.000Z"%(1999+i)} for i in range(5)]; json.dump(o,open(f,"w")) # collection
