@@ -7,12 +7,15 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 
-/** Routes playback to the experimental internal player or the original external players. */
+/** Plays in the app's own player ([ClassicPlayerActivity]), or in VLC or another app chosen in Settings. */
 object Player {
     const val REQUEST_PLAY = 7
     const val VLC = "org.videolan.vlc"
     const val JUST_PLAYER = "com.brouken.player"
     const val INTERNAL = "stremonino.internal.experimental"
+
+    /** Finds the next episode's streams early, while the app's own player shows the end of this one. */
+    var nextSoon: (() -> Unit)? = null
 
     fun isInstalled(context: Context, pkg: String): Boolean = try {
         @Suppress("DEPRECATION")
@@ -79,6 +82,8 @@ object Player {
                 Settings.subtitleLanguage(activity).codes).distinct()
             val request = ClassicPlayerActivity.request(activity, url, title, startAt,
                 languageCodes, internalSubs, subtitlesOff)
+                .putExtra("video", watch?.videoId).putExtra("has_next", watch?.nextVideoId != null).putExtra("next_label", watch?.nextLabel)
+            nextSoon = watch?.let { Binge.nextWatch(it) }?.let { nw -> { Streams.prefetch(activity, nw.type, nw.videoId) } }
             History.setPending(activity, watch)
             try {
                 activity.startActivityForResult(request, REQUEST_PLAY)
@@ -87,11 +92,11 @@ object Player {
                 KidsGuard.arm(activity)
                 return
             } catch (e: ActivityNotFoundException) {
-                activity.toast("Internal player unavailable; trying VLC")
+                activity.toast("This app's player couldn't open: trying VLC")
                 play(activity, url, title, subs, VLC, watch, startAt, subFile)
                 return
             } catch (e: SecurityException) {
-                activity.toast("Internal player unavailable; trying VLC")
+                activity.toast("This app's player couldn't open: trying VLC")
                 play(activity, url, title, subs, VLC, watch, startAt, subFile)
                 return
             }

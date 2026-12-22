@@ -111,7 +111,6 @@ object SignIn {
                 Row("Sign in with email and password instead", action = { app.askEmailAndPassword() }),
             ),
         )
-        if (!addingProfile) screen.rows = screen.rows + Row("Test internal player (no sign-in)", action = { ClassicPlayerActivity.test(app) })
         screen.position = 7
         screen.onShow = {
             active = true

@@ -19,7 +19,7 @@ object Settings {
         // Added later, so earlier choices keep their place.
         PlayerChoice("Kodi", "org.xbmc.kodi"),
         PlayerChoice("A TV on my Wi-Fi (DLNA)", Cast.PKG),
-        PlayerChoice("Internal (experimental)", Player.INTERNAL),
+        PlayerChoice("This app", Player.INTERNAL),
     )
 
     /** Each profile has its own settings. */
@@ -45,7 +45,7 @@ object Settings {
     }
 
     fun player(c: Context): PlayerChoice =
-        players.getOrElse(prefs(c).getInt("player", 0)) { players[0] }
+        players.getOrNull(prefs(c).getInt("player", -1)) ?: players.first { it.pkg == Player.INTERNAL }
 
     fun subtitleLanguage(c: Context): Language =
         languages.getOrElse(prefs(c).getInt("subLang", 1)) { languages[1] }
@@ -559,7 +559,7 @@ object Settings {
             prefs(app).edit().putInt("player", next).apply()
             show()
         })
-        audioModeRow = Row("Internal audio mode", action = {
+        audioModeRow = Row("Sound in this app's player", action = {
             ClassicPlayerActivity.toggleAudioMode(app)
             show()
         })
@@ -573,10 +573,9 @@ object Settings {
             "Settings",
             listOf(
                 Row("──── Playback ────"), playerRow,
-                Row("Test internal player", "20-second bundled clip", action = { ClassicPlayerActivity.test(app) }),
                 audioModeRow,
-                Row("Last internal audio check", "►", action = {
-                    android.app.AlertDialog.Builder(app).setTitle("Last internal audio check")
+                Row("Last thing played in this app", "►", action = {
+                    android.app.AlertDialog.Builder(app).setTitle("Last thing played in this app")
                         .setMessage(ClassicPlayerActivity.lastAudioCheck(app)).setPositiveButton("OK", null).show()
                 }), langRow, subsAddonRow(app), nextRow, skipRow, SleepTimer.row(app),
                 Row("──── Alerts ────"), followRow, ntfyRow,

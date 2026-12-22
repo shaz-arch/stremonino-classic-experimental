@@ -48,7 +48,6 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
-    sourceSets["main"].assets.srcDir(rootProject.file("testmedia"))
     buildFeatures {
         buildConfig = true
     }

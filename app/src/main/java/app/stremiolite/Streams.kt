@@ -273,7 +273,9 @@ object Streams {
                     }
                     showId?.let { StreamMemory.remember(it, s) }
                     app.onPlayerFailed = { retry() }
-                    Player.play(app, s.url, title, listOfNotNull(subs.chosen), watch = watch, internalSubs = subs.internalCandidates(), subtitlesOff = subs.internalOff(), startAt = freshStart(app, watch, startAt))
+                    val from = app.failedAt.takeIf { it > 0 && tried.size > 1 } ?: freshStart(app, watch, startAt)
+                    app.failedAt = 0
+                    Player.play(app, s.url, title, listOfNotNull(subs.chosen), watch = watch, internalSubs = subs.internalCandidates(), subtitlesOff = subs.internalOff(), startAt = from)
                 }
             }
         }
