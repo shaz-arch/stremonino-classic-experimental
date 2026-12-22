@@ -12,7 +12,7 @@ const window={addEventListener(){},screen:{height:720},innerHeight:720,Stremonin
 const scope={window,document,Date:D,localStorage:{getItem:k=>storage[k],setItem:(k,s)=>storage[k]=s},requestAnimationFrame(){},setInterval(fn,n){timers.set(++seq,{fn,n,every:true});return seq;},clearInterval(i){timers.delete(i);},setTimeout(fn,n){timers.set(++seq,{fn,n:n||0,at:now+(n||0)});return seq;},clearTimeout(i){timers.delete(i);}};
 vm.createContext(scope);
 window.StremoninoQueue={ready:()=>true,moments:()=>[],clock:ms=>String(ms/1000)};window.StremoninoCatalogue={progress:()=>[],libraryState:()=>'ready'};window.StremoninoSkips={find:(id,cb)=>cb(segs),at:(s,t)=>s.find(x=>x.kind==='intro'&&t>=x.start&&t<x.end-1)||null,credits:s=>(s.find(x=>x.kind==='credits')||{start:0}).start};let segs=[];
-for(const n of ['core','media','kit','carry','player'])vm.runInContext(fs.readFileSync('dist/'+n+'.js','utf8'),scope);
+for(const n of ['best','core','media','kit','carry','player'])vm.runInContext(fs.readFileSync('dist/'+n+'.js','utf8'),scope);
 const p=window.StremoninoPlayer,m=window.StremoninoMedia,v=el('playerVideo'),c=window.StremoninoCore;v.duration=NaN;v.currentTime=0;
 const film={id:'tt1234567',type:'movie',metaId:'tt1234567',title:'Test'};let streams=[720,1080,2160],count=0;
 m.resolve=(ctx,done)=>{count++;done({streams:streams.map(q=>({provider:'demo',desc:'',quality:q,url:ctx.id+'/'+q,name:String(q)})),subtitles:[],errors:[],matched:1,unsupported:0,count:1});return ()=>{};};
@@ -41,8 +41,8 @@ m.clear();p.open({...one,nextReleased:'2099-01-01'},null,next,true);playing(3580
 // Known credits start it sooner; an intro is skipped on OK, or by itself when that's on.
 segs=[{kind:'intro',start:60,end:120},{kind:'credits',start:3000,end:-1}];m.clear();p.open(one,null,next,true);playing(70);wait(500);assert(!el('pSkip').hidden);press(13);assert.equal(v.currentTime,120);wait(500);assert(el('pSkip').hidden);v.currentTime=3001;wait(500);assert(!el('pNext').hidden);press(461);leave();
 c.set('intros','On');m.clear();p.open(one,null,next,true);playing(70);wait(4000);assert.equal(v.currentTime,120);leave();
-// The release you watched comes first next time, and limits leave streams out with a reason.
-c.set('intros','Off');segs=[];c.release('tt5',{provider:'demo',quality:1080,group:''});p.open({...film,id:'tt5',metaId:'tt5'},null,null,true);assert.equal(v.src,'tt5/1080');leave();
+// A better resolution beats the one you watched last (the core's rule), and limits leave streams out with a reason.
+c.set('intros','Off');segs=[];c.release('tt5',{provider:'demo',quality:1080,group:''});p.open({...film,id:'tt5',metaId:'tt5'},null,null,true);assert.equal(v.src,'tt5/2160');leave();
 c.set('limit',720);p.open({...film,id:'tt6',metaId:'tt6'},null,null,true);assert.equal(v.src,'tt6/720');leave();streams=[2160];p.open({...film,id:'tt7',metaId:'tt7'},null,null,true);assert.match(el('streamNote').textContent,/left them all out/);leave();
 assert.equal(c.summary({name:'AIO 1080p',desc:'Show.S01E01.1080p.WEB-DL.DDP5.1.H.264-GRP',quality:1080,bytes:4.5*1073741824}),'1080p  H.264 WEB-DL  DD+ 5.1  4.5 GB');
 c.set('limit',0);assert(c.silent({name:'1080p BluRay DTS-HD',desc:''})&&!c.silent({name:'1080p DDP5.1',desc:''}));assert.equal(c.rank([{name:'2160p TrueHD',desc:'',quality:2160,url:'a'},{name:'1080p AAC',desc:'',quality:1080,url:'b'}])[0].url,'b');

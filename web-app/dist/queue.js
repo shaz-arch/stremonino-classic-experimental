@@ -12,7 +12,8 @@ function two(n){return (n<10?'0':'')+n;}
 function json(s){try{return JSON.parse(s);}catch(e){return null;}}
 /** A hidden record's contents: they're kept as JSON text in its name. */
 function body(id){var r=hidden[id];return r?json(r.name):null;}
-function entries(id){var a=body(id),seen=Object.create(null);if(!Array.isArray(a))return [];return a.filter(function(e){if(!e||typeof e.id!=='string'||!e.id||seen[e.id])return false;seen[e.id]=true;return true;}).map(function(e){return {id:e.id,type:text(e.type,20),name:text(e.name),year:text(String(e.year===undefined||e.year===null?'':e.year),40),show:text(e.show),ready:num(e.ready),better:e.better===true,have:text(e.have),found:text(e.found)};});}
+/** [twice]: a title there twice stays twice (Waiting: its last entry is the one that counts, as in the core). */
+function entries(id,twice){var a=body(id),seen=Object.create(null);if(!Array.isArray(a))return [];return a.filter(function(e){if(!e||typeof e.id!=='string'||!e.id||seen[e.id]&&!twice)return false;seen[e.id]=true;return true;}).map(function(e){return {id:e.id,type:text(e.type,20),name:text(e.name),year:text(String(e.year===undefined||e.year===null?'':e.year),40),show:text(e.show),ready:num(e.ready),better:e.better===true,have:text(e.have),found:text(e.found)};});}
 function info(r){
  var s=r.state&&typeof r.state==='object'?r.state:{},type=r.type,offset=num(s.timeOffset),video=typeof s.video_id==='string'&&s.video_id&&s.video_id!=='null'?s.video_id:r._id;
  return {id:r._id,type:type,name:text(r.name),poster:text(r.poster,600),removed:!!r.removed,temp:!!r.temp,offset:offset,duration:num(s.duration),videoId:video,updated:time(s.lastWatched)||time(r._mtime),added:time(r._ctime),
@@ -99,7 +100,7 @@ function read(local,now){
  now=now||Date.now();var map=merged(local),all=Object.keys(map).map(function(k){return map[k];}),st=checks(now);
  var going=all.filter(function(i){return i.continuing;}).sort(function(a,b){return b.updated-a.updated;}),cont=Object.create(null),seen=Object.create(null);
  going.forEach(function(i){cont[i.id]=true;});all.forEach(function(i){if(i.filmWatched)seen[i.id]=true;});
- var waiting=entries('stremiolite:waiting').filter(function(e){var i=map[e.id],played=i?i.updated:0,on=cont[e.id]||seen[e.id];return !(e.better?e.ready>0&&on&&played>e.ready:on);});
+ var waiting=entries('stremiolite:waiting',true).filter(function(e){var i=map[e.id],played=i?i.updated:0,on=cont[e.id]||seen[e.id];return !(e.better?e.ready>0&&on&&played>e.ready:on);});
  var next=entries('stremiolite:next').filter(function(e){if(e.id.indexOf(':')>=0){var p=e.id.split(':'),show=map[p.slice(0,-2).join(':')];return !(show&&show.videoId===e.id&&show.offset>1);}return !cont[e.id]&&!seen[e.id];});
  var lined=Object.create(null);next.forEach(function(e){lined[e.id]=true;});
  var waits=Object.create(null);waiting.forEach(function(e){waits[e.id]=e;});
@@ -116,11 +117,12 @@ function read(local,now){
  });
  var nextSeen=Object.create(null);
  out.NEXT=next.filter(function(e){var k=e.show||e.id;if(nextSeen[k])return false;nextSeen[k]=true;return true;}).map(function(e){var s=effective(e.id),plays=!!s&&s.group==='READY';return item(e.id,e.show?'series':e.type,e.name,e.year,s?s.detail:'lined up',e.show||e.id,{badge:plays?'plays':'',loud:plays,plays:plays,video:e.show?e.id:''});});
- out.READY=waiting.filter(function(e){return e.ready>0&&!lined[e.id];}).sort(function(a,b){return b.ready-a.ready;}).map(function(e){return item(e.id,e.type,e.name,e.year,(e.better?'◇ better version found':'✓ a stream turned up')+(e.found?': '+e.found:''),e.id,{badge:'plays',loud:true,plays:true});});
+ function once(){var got=Object.create(null);return function(e){if(got[e.id])return false;got[e.id]=true;return true;};}
+ out.READY=waiting.filter(function(e){return e.ready>0&&!lined[e.id];}).sort(function(a,b){return b.ready-a.ready;}).filter(once()).map(function(e){return item(e.id,e.type,e.name,e.year,(e.better?'◇ better version found':'✓ a stream turned up')+(e.found?': '+e.found:''),e.id,{badge:'plays',loud:true,plays:true});});
  out.CHECKOUT=entries('stremiolite:basket').map(function(e){var s=st[e.id];return item(e.id,e.type,e.name,e.year,s?(s.group==='READY'?s.found||s.detail:s.detail):'not checked lately',e.id,{badge:s?(s.group==='READY'?'plays':s.group==='SOON'&&lineDay(s.detail,now)?short(s.detail):'no stream yet'):'',loud:!!s&&s.group==='READY',plays:!!s&&s.group==='READY',known:!!s});});
  function short(line){var m=/out (\d{1,2} \w{3})/.exec(line);if(m)return 'out '+m[1];m=/(S\d+E\d+)\s+(?:\w{3}\s+(\d{1,2} \w{3})|(Today|Tomorrow))/.exec(line);if(m)return m[1]+' · '+(m[2]||m[3]);return line.split(' · ')[0].slice(0,16);}
  var c=choices(),notes=Object.create(null);c.films.forEach(function(f){notes[f.id]=f;});
- var open=waiting.filter(function(e){return !e.ready;}),openIds=Object.create(null);open.forEach(function(e){openIds[e.id]=true;});
+ var open=waiting.filter(function(e){return !e.ready;}).filter(once()),openIds=Object.create(null);open.forEach(function(e){openIds[e.id]=true;});
  function film(id,type,name,year,line){return item(id,type,name,year,line,id,{badge:short(line),day:lineDay(line,now)});}
  out.STREAMS=open.filter(function(e){return !e.better;}).map(function(e){return film(e.id,e.type,e.name,e.year,notes[e.id]&&text(notes[e.id].note)||'no stream yet');}).concat(c.films.filter(function(f){return !openIds[f.id];}).map(function(f){return film(f.id,'movie',text(f.name),text(f.year,10),text(f.note)||'not out yet');}));
  out.BETTER=open.filter(function(e){return e.better;}).map(function(e){return item(e.id,e.type,e.name,e.year,'have: '+(e.have||'what\'s out now'),e.id,{badge:('have: '+(e.have||'')).slice(0,18)});});

@@ -18,7 +18,7 @@ function cycle(k){var a=options[k];prefs[k]=a[(a.indexOf(get(k))+1)%a.length];sa
 function set(k,v){if(options[k].indexOf(v)<0)return;prefs[k]=v;save('stw-options'+suffix,prefs);}
 function step(k,by){var a=options[k].slice().sort(function(x,y){return x-y;}),i=a.indexOf(get(k))+by;if(a[i]!==undefined)set(k,a[i]);return get(k);}
 /** The release last played for each show, so the next episode keeps the same look and timing. */
-function release(id,x){var a=read('stw-releases'+suffix,[]);if(!Array.isArray(a))a=[];if(x){a=a.filter(function(r){return r&&r.id!==id;});a.unshift({id:id,provider:String(x.provider||'').slice(0,80),group:String(x.group||'').slice(0,100),quality:x.quality||0});save('stw-releases'+suffix,a.slice(0,60));}return a.filter(function(r){return r&&r.id===id;})[0]||null;}
+function release(id,x){var a=read('stw-releases'+suffix,[]);if(!Array.isArray(a))a=[];if(x){a=a.filter(function(r){return r&&r.id!==id;});a.unshift({id:id,provider:String(x.provider||'').slice(0,80),group:String(x.group||'').slice(0,100),quality:x.quality||0,release:said(x).group,said:said(x).quality,source:said(x).source});save('stw-releases'+suffix,a.slice(0,60));}return a.filter(function(r){return r&&r.id===id;})[0]||null;}
 function groups(s){if(typeof s==='string'){prefs.groups=s.replace(/[^a-zA-Z0-9 ,._-]/g,'').slice(0,80);save('stw-options'+suffix,prefs);}return typeof prefs.groups==='string'?prefs.groups:'';}
 var store='stw-queue'+suffix,q=read(store,{});
 if(typeof q!=='object'||Array.isArray(q))q={};
@@ -26,9 +26,15 @@ function valid(m){return m&&typeof m.id==='string'&&/^[a-z0-9][a-z0-9._:~-]{0,19
 function list(k){return Array.isArray(q[k])?q[k].filter(valid).slice(0,150):[];}
 function has(k,id){return list(k).some(function(m){return m.id===id;});}
 function toggle(k,m){if(!valid(m))return false;var old=list(k),a=old.filter(function(x){return x.id!==m.id;});if(a.length===old.length){if(a.length>=150)return false;a.unshift({id:m.id,name:m.name.slice(0,160),type:m.type,year:String(m.year||'').slice(0,20)});}q[k]=a;if(save(store,q))return true;q[k]=old;return false;}
-function size(item){var n=Number(item.bytes);if(n>0)return n/1073741824;var m=/([0-9]+(?:[.,][0-9]+)?)\s*(Gi?B|Mi?B)\b/i.exec(item.name+' '+item.desc);return m?Number(m[1].replace(',','.'))*(/^m/i.test(m[2])?1/1024:1):0;}
+var B=window.StremoninoBest;
+/** What was said about a stream, taken apart by the shared rules (best.js); its quality as already known, if it is. */
+function said(x){
+ if(x.said)return x.said;var p=B.parse(x.name,'',x.desc,x.file,Number(x.bytes)||0),q=x.quality;
+ if(q){p.rank=q>1080?4:q===1080?3:q===720?2:1;p.quality=['?','480p','720p','1080p','4K'][p.rank];}return p;
+}
+function size(x){return said(x).mb/1024;}
 /** Why Play best leaves a stream out, or ''. */
-function out(x){var gb=size(x);return get('limit')&&x.quality>get('limit')?'over your '+get('limit')+'p limit':get('size')&&gb>get('size')?'over your '+get('size')+' GB limit':'';}
+function out(x){var gb=size(x);return get('limit')&&x.quality>get('limit')?'over your '+get('limit')+'p limit':get('size')&&gb>get('size')?'over your '+get('size')+' GB limit':B.never(said(x));}
 /** A picture this browser says it can't play (when it can say: anything unsure is tried). */
 var plays=Object.create(null);
 function blind(x){
@@ -40,12 +46,8 @@ function blind(x){
 function silent(x){return /\bDTS\b|DTS-?(HD|X)|TRUEHD/i.test(x.name+' '+x.desc+' '+(x.file||''))&&!/DD\+|DDP|E-?AC-?3|\bAAC\b|\bAC-?3\b|\bDD ?[25]/i.test(x.name+' '+x.desc+' '+(x.file||''));}
 /** "1080p  H.264 WEB-DL  DD+ 5.1  4.2 GB", from everything the add-on said (StreamPick.kt). */
 function summary(x){
- var up=(x.name+' '+x.desc+' '+(x.file||'')).toUpperCase(),t=[],gb=size(x),ch=/(?:^|[^\d.])([2578])[ .]([01])(?![\d])/.exec(up);
- if(/\bDV\b|DOLBY ?VISION|\bDOVI\b/.test(up))t.push('DV');if(/HDR/.test(up))t.push('HDR');
- t.push(/HEVC|X265|H\.?265/.test(up)?'HEVC':/\bAV1\b/.test(up)?'AV1':/X264|H\.?264|\bAVC\b/.test(up)?'H.264':'');
- t.push(/REMUX/.test(up)?'REMUX':/BLU-?RAY|BDRIP|BRRIP/.test(up)?'BluRay':/WEB-?DL/.test(up)?'WEB-DL':/WEBRIP/.test(up)?'WEBRip':/HDTV/.test(up)?'HDTV':/\b(CAM|CAMRIP|HDCAM|TELESYNC|HDTS)\b/.test(up)?'CAM':'');
- var q=x.quality===2160?'4K':x.quality?x.quality+'p':'',a=/ATMOS/.test(up)?'Atmos':/TRUEHD/.test(up)?'TrueHD':/DTS-?HD|DTS-?X/.test(up)?'DTS-HD':/\bDTS\b/.test(up)?'DTS':/DD\+|DDP|E-?AC-?3/.test(up)?'DD+':/\bAAC\b/.test(up)?'AAC':'';
- return [q,t.filter(Boolean).join(' '),[a,ch?ch[1]+'.'+ch[2]:''].filter(Boolean).join(' '),gb>=1?gb.toFixed(1)+' GB':gb>0?Math.round(gb*1024)+' MB':''].filter(Boolean).join('  ')||x.name.replace(/\s+/g,' ').slice(0,60);
+ var p=said(x),gb=p.mb/1024,q=x.quality===2160?'4K':x.quality?x.quality+'p':'';
+ return [q,p.tags,p.audio,gb>=1?gb.toFixed(1)+' GB':gb>0?Math.round(p.mb)+' MB':'',p.provider].filter(Boolean).join('  ')||x.name.replace(/\s+/g,' ').slice(0,60);
 }
 /** "2h 37m", "110 min" → minutes, or 0. */
 function minutes(s){var t=String(s||'').toLowerCase(),h=/(\d+)\s*h/.exec(t),n=/(\d+)\s*m/.exec(t),v=(h?Number(h[1])*60:0)+(n?Number(n[1]):!h&&/^\s*\d+\s*$/.test(t)?Number(t):0);return v>=5&&v<=600?v:0;}
@@ -61,11 +63,11 @@ function heavy(x,mins){var r=mbps(x,mins),c=ceiling();return r>25||c>0&&r>c;}
  * here, and a clip for it in check.js.
  */
 var TYPES=[
- {k:'hevc',family:'h265',words:/HEVC|[XH]\.?265/,doubt:1,name:'H.265'},
- {k:'ten',family:'h265',words:/10.?BIT|\bHI10P?\b/,doubt:3,name:'H.265 10-bit'},
- {k:'hdr',family:'h265',words:/HDR|\bHLG\b/,doubt:5,name:'HDR'},
- {k:'dv',family:'h265',words:/\bDV\b|DOLBY ?VISION|\bDOVI\b/,doubt:12,name:'Dolby Vision'},
- {k:'av1',family:'av1',words:/\bAV1\b/,doubt:3,name:'AV1'}
+ {k:'hevc',family:'h265',words:/HEVC|[XH]\.?265/,name:'H.265'},
+ {k:'ten',family:'h265',words:/10.?BIT|\bHI10P?\b/,name:'H.265 10-bit'},
+ {k:'hdr',family:'h265',words:/HDR|\bHLG\b/,name:'HDR'},
+ {k:'dv',family:'h265',words:/\bDV\b|DOLBY ?VISION|\bDOVI\b/,name:'Dolby Vision'},
+ {k:'av1',family:'av1',words:/\bAV1\b/,name:'AV1'}
 ];
 function words(x){return (x.name+' '+x.desc+' '+(x.file||'')).toUpperCase();}
 function kind(x){var t=words(x),k='';TYPES.forEach(function(y){if(y.words.test(t))k=y.k;});return k;}
@@ -82,23 +84,25 @@ function sees(x){var k=typeKey(x),v=k?verdict(k):'';return v==='yes'&&/^dv/.test
 function breaks(x){return sees(x)==='no';}
 /** It broke up while you watched: that type is avoided from now on. */
 function report(x){var k=typeKey(x),r=video();if(!k)return;r[k]='no';video(r);}
-function doubt(x){var k=kind(x),v=k?sees(x):'yes';return v==='yes'?0:v==='no'?40:TYPES.filter(function(y){return y.k===k;})[0].doubt;}
-/** Marked down for its weight: from 15 Mb/s gently, past what the TV has managed hard. */
-function weight(x,mins){
- var r=mbps(x,mins),gb=size(x),c=ceiling(),n=0;if(!r)return x.quality>1080?6:/REMUX/i.test(x.name+' '+x.desc+' '+(x.file||''))?8:0;
- if(r>15)n+=(r-15)*0.6;if(gb>20)n+=(gb-20)*0.3;if(c&&r>c)n+=12+(r-c);return n;
+/** The shared rules' picture of this TV: what the picture test found, and otherwise what's likely for a TV's browser. */
+function device(x){return {known:true,fourK:true,hdr10:verdict('hdr')==='yes',dolbyVision:sees(x)==='yes'&&kind(x)==='dv',hevc10:verdict('ten')!=='no',av1:verdict('av1')==='yes'||verdict('av1')===''&&!blind(x),sound:[]};}
+/**
+ * The TV's own rules, on top of the shared ones: a browser has less to work with than a stick's player. Seen to break
+ * up here: only if there's nothing else. Not tested: marked down by how likely it is to. No sound, the same. In 4K,
+ * lighter files than a stick would take; and lighter still once this TV has struggled.
+ */
+var DOUBT={dv:130,hdr:25,ten:10,hevc:6,av1:20};
+function tv(x,mins){
+ var v=sees(x),r=mbps(x,mins),c=ceiling(),n=v==='no'?400:v==='yes'?0:DOUBT[kind(x)]||0;if(silent(x))n+=160;if(blind(x)&&v!=='yes')n+=300;
+ if(x.quality>1080)n+=r?Math.max(0,r-20)*6:60;else if(!r&&said(x).source==='REMUX')n+=80;if(c&&r>c)n+=60+(r-c)*8;return n;
 }
 function rank(items,prior,mins){
- mins=mins||110;
- var seen=Object.create(null),fav=groups().toLowerCase().split(',').map(function(x){return x.trim();}).filter(Boolean);
+ mins=mins||110;var seen=Object.create(null),fav=groups().toLowerCase().split(',').map(function(x){return x.trim();}).filter(Boolean);
  return items.map(function(x,i){
- var gb=size(x),label=(x.name+' '+x.desc).toLowerCase(),score=(x.quality||0)/100;
- if(!x.url||seen[x.url]||get('limit')&&x.quality>get('limit')||get('size')&&gb>get('size'))return null;
- seen[x.url]=true;
- if(fav.some(function(g){return label.indexOf(g)>=0;}))score+=25;
- if(prior&&prior.provider===x.provider&&!heavy(x,mins)&&doubt(x)<10){score+=5;if(x.quality&&x.quality===prior.quality)score+=14;if(prior.group&&prior.group===x.group)score+=50;}
- if(/\b(cam|camrip|hdcam|telesync|hdts)\b/.test(label))score-=40;if(silent(x))score-=18;if(blind(x)&&sees(x)!=='yes')score-=30;score-=weight(x,mins)+doubt(x);
- return {x:x,score:score,i:i};
+  if(!x.url||seen[x.url]||out(x))return null;var p=said(x),n=B.score(p,mins,device(x),null),label=(x.name+' '+x.desc+' '+(x.file||'')).toLowerCase();if(n===null)return null;seen[x.url]=true;
+  if(fav.some(function(g){return label.indexOf(g)>=0;}))n+=150;
+  if(prior&&!heavy(x,mins)&&sees(x)!=='no')n+=B.match(p,{group:prior.release||'',quality:prior.said||'',source:prior.source||''});
+  return {x:x,score:n-tv(x,mins),i:i};
  }).filter(Boolean).sort(function(a,b){return b.score-a.score||a.i-b.i;}).map(function(a){return a.x;});
 }
 var languages={English:'en eng english',French:'fr fra fre french',Spanish:'es spa spanish',German:'de deu ger german',Italian:'it ita italian',Portuguese:'pt por portuguese',Hindi:'hi hin hindi',Urdu:'ur urd urdu',Arabic:'ar ara arabic',Punjabi:'pa pan punjabi'};

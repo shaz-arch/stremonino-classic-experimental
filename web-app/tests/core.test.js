@@ -4,7 +4,7 @@ let storage={};
 function boot(){
  const ctx={window:{},localStorage:{getItem:k=>storage[k]||null,setItem:(k,v)=>storage[k]=v,removeItem:k=>delete storage[k]}};
  vm.createContext(ctx);
- for(const name of ['core','personal','media','account'])vm.runInContext(fs.readFileSync('dist/'+name+'.js','utf8'),ctx);
+ for(const name of ['best','core','personal','media','account'])vm.runInContext(fs.readFileSync('dist/'+name+'.js','utf8'),ctx);
  return ctx.window;
 }
 const w=boot(),c=w.StremoninoCore;
@@ -16,7 +16,12 @@ assert(!c.select('0'));assert(c.select('2'));
 const other=boot();assert.equal(other.StremoninoCore.list('next').length,0);assert(!other.StremoninoPersonal.rating(x.id));assert(!other.StremoninoMedia.list().length);
 assert(other.StremoninoCore.rename('Kids'));assert(other.StremoninoCore.select(1));assert.equal(boot().StremoninoCore.profile(2),'Kids');assert.equal(boot().StremoninoPersonal.rating(x.id).score,8);
 const a={url:'a',provider:'A',quality:1080,name:'A 720 MB',group:'one'},b={url:'b',provider:'B',quality:2160,name:'4K 6 GB'},d={url:'c',provider:'C',quality:720,name:'Green 1.5 GB'};
-assert.equal(c.rank([a,b,d,b]).length,3);assert.equal(c.rank([a,b,d])[0],b);assert.equal(c.rank([a,b,d],a)[0],a);
+assert.equal(c.rank([a,b,d,b]).length,3);assert.equal(c.rank([a,b,d])[0],b);// The last release wins among equals, never over a better resolution (the core's rule).
+const same=[{url:'s1',provider:'A',quality:1080,name:'1080p WEB-DL H.264 4 GB Show.S01E02.1080p-AAA',desc:''},{url:'s2',provider:'B',quality:1080,name:'1080p WEB-DL H.264 4 GB Show.S01E02.1080p-BBB',desc:''}];
+c.release('ttshow',{...same[1],name:'1080p WEB-DL Show.S01E01.1080p-BBB'});assert.equal(c.rank(same,c.release('ttshow'),45)[0].url,'s2');const four={...b,name:'4K WEB-DL 6 GB'};assert.equal(c.rank(same.concat([four]),c.release('ttshow'),45)[0],four);
+// Never by itself: a file the debrid service hasn't got yet, or a cinema recording. A foreign-language copy comes last.
+assert.equal(c.out({url:'u',name:'[TB download] 1080p',desc:'',quality:1080}),'not cached yet');assert.equal(c.out({url:'u',name:'1080p',desc:'Film.2024.HDCAM.1080p',quality:1080}),'cam copy');
+assert.equal(c.rank([{url:'i',name:'1080p',desc:'Film.iTALiAN.1080p.WEB-DL 5 GB',quality:1080},{url:'e',name:'720p',desc:'Film.720p.WEB-DL 2 GB',quality:720}],null,110)[0].url,'e');
 c.groups('Green');assert.equal(c.rank([a,b,d])[0],d);c.cycle('limit');assert.equal(c.rank([a,b,d]).length,2);c.cycle('size');assert.equal(c.rank([a,{url:'z',quality:1080,bytes:4*1073741824}]).length,1);
 assert(c.matches('English','en-GB'));assert(c.matches('Urdu','urd'));assert(!c.matches('English','es'));assert.equal(c.get('binge'),'Off');
 const html=fs.readFileSync('dist/index.html','utf8');

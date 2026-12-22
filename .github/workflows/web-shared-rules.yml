@@ -1,0 +1,31 @@
+# The web version is written separately from the shared core (Classic, Modern, Linux). Whenever it changes, the
+# main repo's core as it is now answers the same made-up cases, and the web version has to agree.
+name: Web version against the shared core
+on:
+  push:
+    branches: [tv-basket]
+    paths: ["web-app/**", ".github/workflows/web-shared-rules.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: shaz-arch/stremio-lite-
+          path: main-repo
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Ask the core for its answers
+        run: |
+          curl -fsSL -o json.jar https://repo1.maven.org/maven2/org/json/json/20240303/json-20240303.jar
+          export JSON="$PWD/json.jar" KSTD="$(dirname "$(readlink -f "$(command -v kotlinc)")")/../lib/kotlin-stdlib.jar"
+          web-app/tools/shared/make.sh main-repo/core web-app/tests
+      - name: Check the web version
+        working-directory: web-app
+        run: for t in tests/*.test.js; do echo "== $t"; node "$t"; done
