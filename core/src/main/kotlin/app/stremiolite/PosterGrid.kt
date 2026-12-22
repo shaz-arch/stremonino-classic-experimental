@@ -1,0 +1,113 @@
+package app.stremiolite
+
+/**
+ * Where the remote is on a screen of poster rows, and what that means for the screen: which rows and
+ * posters are in view, and where each row slides to. Plain sums, no Android, so it can be checked anywhere.
+ */
+class PosterGrid(
+    /** Posters that fit across, whole. */
+    private val across: Int,
+) {
+    /** How many tiles each row has (a row still loading has 0). */
+    var sizes: List<Int> = emptyList()
+        set(v) { field = v; row = row.coerceIn(0, (v.size - 1).coerceAtLeast(0)) }
+
+    var row = 0; private set
+    private val columns = HashMap<Int, Int>()
+    private val firsts = HashMap<Int, Int>()
+
+    fun column(r: Int = row): Int = (columns[r] ?: 0).coerceIn(0, ((sizes.getOrNull(r) ?: 0) - 1).coerceAtLeast(0))
+
+    /** The first poster in view in a row: it moves only when you'd go past either edge. */
+    fun first(r: Int): Int {
+        val size = sizes.getOrNull(r) ?: 0
+        val at = column(r)
+        var f = firsts[r] ?: 0
+        if (at < f) f = at
+        if (at > f + across - 1) f = at - across + 1
+        return f.coerceIn(0, (size - across).coerceAtLeast(0))
+    }
+
+    fun up(): Boolean = if (row > 0) { row--; true } else false
+    fun down(): Boolean = if (row < sizes.size - 1) { row++; true } else false
+
+    /** Moves along the row; false at its end (or its start, where Left goes to the menu). */
+    fun along(by: Int): Boolean {
+        val size = sizes.getOrNull(row) ?: 0
+        val was = column()
+        val to = (was + by).coerceIn(0, (size - 1).coerceAtLeast(0))
+        if (to == was) return false
+        firsts[row] = first(row)
+        columns[row] = to
+        firsts[row] = first(row)
+        return true
+    }
+
+    /** Starts again (the rows have changed places). */
+    fun reset() { row = 0; columns.clear(); firsts.clear() }
+
+    /** Rows worth having: the one you're on, the two below, the one above. Nearest first. */
+    fun near(): List<Int> = listOf(row, row + 1, row + 2, row - 1).filter { it in sizes.indices }
+
+    /** (row, column) of every poster worth having, most wanted first: on screen, then one step beyond. */
+    fun wanted(): List<Pair<Int, Int>> {
+        val out = ArrayList<Pair<Int, Int>>()
+        fun add(r: Int, from: Int, to: Int) { val n = sizes.getOrNull(r) ?: return; for (c in from.coerceAtLeast(0)..to) if (c < n) out += r to c }
+        if (sizes.isEmpty()) return out
+        add(row, first(row), first(row) + across)
+        add(row + 1, first(row + 1), first(row + 1) + across)
+        add(row, first(row) + across + 1, first(row) + across + 3)
+        add(row + 2, first(row + 2), first(row + 2) + across)
+        add(row - 1, first(row - 1), first(row - 1) + across)
+        return out
+    }
+}
+
+/** Poster links, asked for at a size an old stick can take. */
+object PosterLinks {
+    private val tmdb = Regex("(image\\.tmdb\\.org(?:/|%2F)t(?:/|%2F)p(?:/|%2F))(original|w500|w780|w1280)(/|%2F)", RegexOption.IGNORE_CASE)
+    private val hub = Regex("(images\\.metahub\\.space(?:/|%2F)poster(?:/|%2F))(large|medium)(/|%2F)", RegexOption.IGNORE_CASE)
+
+    fun small(url: String, id: String): String = when {
+        url.startsWith("http") -> hub.replace(tmdb.replace(url, "$1w342$3"), "$1small$3")
+        Regex("tt\\d+").matches(id) -> "https://images.metahub.space/poster/small/$id/img"
+        else -> ""
+    }
+}
+
+/** Counts how evenly the screen is drawn, to see whether a device is quick enough. */
+class Smoothness {
+    var frames = 0; private set
+    /** Drawn a frame or more late (over 25 ms after the one before), and badly late (over 60 ms). */
+    var late = 0; private set
+    var bad = 0; private set
+    var worst = 0L; private set
+    private var last = 0L
+    private var presses = 0
+    private var pressTotal = 0L
+    var slowestPress = 0L; private set
+    private var pressedAt = 0L
+
+    fun pressed(nowMs: Long) { if (pressedAt == 0L) pressedAt = nowMs }
+
+    /** Call as each frame is drawn; [moving]: more are coming, so the gap to the next one counts. */
+    fun drawn(nowMs: Long, moving: Boolean) {
+        if (pressedAt > 0) {
+            val took = nowMs - pressedAt
+            pressedAt = 0; presses++; pressTotal += took
+            if (took > slowestPress) slowestPress = took
+        }
+        if (last > 0) {
+            val gap = nowMs - last
+            frames++
+            if (gap > 25) late++
+            if (gap > 60) bad++
+            if (gap > worst) worst = gap
+        }
+        last = if (moving) nowMs else 0
+    }
+
+    val averagePress get() = if (presses == 0) 0 else pressTotal / presses
+    val evenPercent get() = if (frames == 0) 0 else (frames - late) * 100 / frames
+    fun clear() { frames = 0; late = 0; bad = 0; worst = 0; last = 0; presses = 0; pressTotal = 0; slowestPress = 0; pressedAt = 0 }
+}

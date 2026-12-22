@@ -1,0 +1,178 @@
+package app.stremiolite
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.Rect
+import android.graphics.RectF
+import android.os.Handler
+import android.os.Looper
+import android.util.LruCache
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+
+/**
+ * Posters for the light poster screens. Each is kept at exactly the size it's drawn, two bytes a dot,
+ * and only what's near the remote is fetched: [want] replaces the whole waiting list each time you move.
+ */
+class Posters(private val context: Context, private val w: Int, private val h: Int, private val ground: Int, private val ready: () -> Unit) {
+    private val main = Handler(Looper.getMainLooper())
+    private val heap = (context.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager).memoryClass
+    private val room = (heap / 8).coerceIn(6, 20) * 1024 * 1024
+    private val kept = object : LruCache<String, Bitmap>(room) { override fun sizeOf(k: String, v: Bitmap) = v.byteCount }
+    private val dir = File(context.cacheDir, "posters-$w").apply { mkdirs() }
+
+    private val lock = Object()
+    private var waiting: List<String> = emptyList()
+    private val busy = HashSet<String>()
+    private val failed = HashMap<String, Long>()
+    @Volatile private var closed = false
+    @Volatile private var resting = true
+
+    @Volatile var fetched = 0; private set
+    @Volatile var fetchMs = 0L; private set
+    @Volatile var fetchedBytes = 0L; private set
+    @Volatile var fromDisk = 0; private set
+    @Volatile var made = 0; private set
+    @Volatile var makeMs = 0L; private set
+    @Volatile var failures = 0; private set
+    val keptBytes get() = kept.size()
+    val roomBytes get() = room
+
+    private var workers: List<Thread> = emptyList()
+
+    fun get(url: String): Bitmap? = if (url.isEmpty()) null else kept.get(url)
+
+    /** The posters worth having now, most wanted first; anything asked for before and not here is forgotten. */
+    fun want(urls: List<String>) {
+        if (closed) return
+        synchronized(lock) {
+            resting = false
+            waiting = urls.filter { it.isNotEmpty() && kept.get(it) == null }
+            lock.notifyAll()
+        }
+        if (workers.isEmpty()) workers = (1..2).map { n -> Thread({ work() }, "poster-$n").apply { isDaemon = true; start() } }
+    }
+
+    /** Lets every picture go (the player needs the memory); they come back quickly from the disk. */
+    fun rest() { synchronized(lock) { resting = true; waiting = emptyList() }; kept.evictAll() }
+
+    fun close() { closed = true; synchronized(lock) { waiting = emptyList(); lock.notifyAll() }; kept.evictAll() }
+
+    private fun next(): String? = synchronized(lock) {
+        while (!closed) {
+            val now = System.currentTimeMillis()
+            val u = waiting.firstOrNull { it !in busy && kept.get(it) == null && now - (failed[it] ?: 0L) > 60_000 }
+            if (u != null) { busy += u; return u }
+            lock.wait()
+        }
+        null
+    }
+
+    private fun work() {
+        // Behind the screen, so loading never makes moving stutter.
+        android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
+        tidy()
+        while (true) {
+            val url = next() ?: return
+            val b = try { load(url) } catch (e: Throwable) { null }   // an OutOfMemoryError too: go without
+            synchronized(lock) {
+                busy -= url
+                if (b == null) { failed[url] = System.currentTimeMillis(); failures++ }
+                else if (!resting && !closed) kept.put(url, b)
+            }
+            if (b != null) main.post { if (!closed) ready() }
+        }
+    }
+
+    private fun load(url: String): Bitmap? {
+        val file = File(dir, name(url))
+        if (file.isFile) {
+            val t = System.currentTimeMillis()
+            val b = BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.RGB_565 })
+            if (b != null && b.width == w && b.height == h) {
+                fromDisk++; made++; makeMs += System.currentTimeMillis() - t
+                file.setLastModified(System.currentTimeMillis())
+                return b
+            }
+        }
+        var t = System.currentTimeMillis()
+        val bytes = download(url) ?: return null
+        synchronized(lock) { fetched++; fetchMs += System.currentTimeMillis() - t; fetchedBytes += bytes.size }
+        t = System.currentTimeMillis()
+        val b = fit(bytes) ?: return null
+        synchronized(lock) { made++; makeMs += System.currentTimeMillis() - t }
+        runCatching {
+            val part = File(dir, file.name + ".part")
+            part.outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, 85, it) }
+            part.renameTo(file)
+        }
+        return b
+    }
+
+    /** Decoded no bigger than needed, filled to the poster's shape, its corners rounded onto the background. */
+    private fun fit(bytes: ByteArray): Bitmap? {
+        val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, o)
+        if (o.outWidth <= 0 || o.outHeight <= 0) return null
+        var s = 1
+        while (o.outWidth / (s * 2) >= w && o.outHeight / (s * 2) >= h) s *= 2
+        val raw = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply {
+            inSampleSize = s; inPreferredConfig = Bitmap.Config.RGB_565
+        }) ?: return null
+        val out = Bitmap.createBitmap(w, h, Bitmap.Config.RGB_565)
+        val k = maxOf(w.toFloat() / raw.width, h.toFloat() / raw.height)
+        val cw = (w / k).toInt().coerceAtMost(raw.width)
+        val ch = (h / k).toInt().coerceAtMost(raw.height)
+        val from = Rect((raw.width - cw) / 2, (raw.height - ch) / 2, (raw.width + cw) / 2, (raw.height + ch) / 2)
+        Canvas(out).apply {
+            drawBitmap(raw, from, Rect(0, 0, w, h), Paint(Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG))
+            val corners = Path().apply {
+                fillType = Path.FillType.INVERSE_WINDING
+                addRoundRect(RectF(0f, 0f, w.toFloat(), h.toFloat()), w * 0.07f, w * 0.07f, Path.Direction.CW)
+            }
+            drawPath(corners, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ground })
+        }
+        if (raw !== out) raw.recycle()
+        return out
+    }
+
+    /** Read to the end and left open, so the next poster from the same place needs no new connection. */
+    private fun download(url: String): ByteArray? {
+        val c = URL(url).openConnection() as HttpURLConnection
+        c.connectTimeout = 10_000
+        c.readTimeout = 15_000
+        c.setRequestProperty("User-Agent", Http.userAgent)
+        if (c.responseCode >= 400) { c.disconnect(); return null }
+        val out = ByteArrayOutputStream(48 * 1024)
+        c.inputStream.use { s ->
+            val buf = ByteArray(8 * 1024)
+            while (true) {
+                val n = s.read(buf)
+                if (n < 0) break
+                out.write(buf, 0, n)
+                if (out.size() > MOST) { c.disconnect(); return null }
+            }
+        }
+        return out.toByteArray()
+    }
+
+    private fun name(url: String) = java.security.MessageDigest.getInstance("MD5").digest(url.toByteArray())
+        .joinToString("") { "%02x".format(it) } + ".jpg"
+
+    /** Keeps the newest 1,200 or so on the disk (about 25 MB). */
+    private fun tidy() = synchronized(Posters::class.java) {
+        runCatching {
+            val all = dir.listFiles() ?: return@runCatching
+            if (all.size > 1_200) all.map { it to it.lastModified() }.sortedBy { it.second }.take(all.size - 900).forEach { it.first.delete() }
+        }
+        Unit
+    }
+
+    private companion object { const val MOST = 3 * 1024 * 1024 }
+}
