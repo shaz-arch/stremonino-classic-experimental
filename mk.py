@@ -35,3 +35,12 @@ for i in range(80):
 o=json.load(open("media/meta/movie/tt8000001.json"))
 first=json.load(open("media/catalog/movie/r0.json"))["metas"][1]["id"]
 f="media/meta/movie/%s.json"%first; o=json.load(open(f)); o["meta"]["name"]+=" Collection"; o["meta"]["videos"]=[{"id":"tt80%05d"%i,"title":names[i],"released":"%d-05-01T00:00:00.000Z"%(1999+i)} for i in range(5)]; json.dump(o,open(f,"w")) # collection
+
+import shutil #streams
+os.makedirs("media/h",exist_ok=True); os.makedirs("media/stream/movie",exist_ok=True); os.makedirs("media/stream/series",exist_ok=True)
+for i in range(80): shutil.copy("media/p/%d.jpg"%i,"media/h/tt80%05d.jpg"%i)
+shutil.copy("media/p/7.jpg","media/h/tt9000001.jpg"); shutil.copy("testmedia/test-clip.mp4","media/v.mp4")
+st={"streams":[{"name":"Test 1080p","title":"A.Film.2025.1080p.WEB-DL.H264.English 4.2 GB","url":"http://10.0.2.2:8000/v.mp4","behaviorHints":{"filename":"A.Film.2025.1080p.WEB-DL.H264.mkv","videoSize":4500000000}}]}
+for i in (1,2,9,20,21): json.dump(st,open("media/stream/movie/tt80%05d.json"%i,"w"))
+man["resources"].append("stream"); man["idPrefixes"]=["tt"]
+json.dump(man,open("media/manifest.json","w")); json.dump({"addons":[{"transportUrl":"http://10.0.2.2:8000/manifest.json","transportName":"http","manifest":man}]},open("media/addons.json","w"))

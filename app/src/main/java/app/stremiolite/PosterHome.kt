@@ -211,7 +211,7 @@ class PosterHome(app: MainActivity, private val open: (Part) -> Unit) : Board(ap
         fun page(play: Boolean) = Details.screenFor(app, i.id, i.type, i.name, i.year, autoPlay = play)?.let { app.push(it) } ?: app.toast("Your add-ons are still loading. Try again in a moment.")
         val art = if (label.isEmpty()) posters.link(i.poster, i.id) else when {
             i.background.isNotEmpty() -> wide.wide(i.background, "w780")
-            Regex("tt\\d+").matches(i.id) -> "https://images.metahub.space/background/medium/${i.id}/img"
+            Regex("tt\\d+").matches(i.id) -> "http://10.0.2.2:8000/p/bg.jpg"
             else -> ""
         }
         return Tile(i.id, i.name, listOf(if (i.type == "movie") "Film" else "Show", i.year, i.line).filter { it.isNotBlank() }.joinToString("  ·  "), "", art, i.badge, i.part,
