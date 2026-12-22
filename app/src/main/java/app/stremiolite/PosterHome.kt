@@ -71,7 +71,8 @@ class PosterHome(private val app: MainActivity, private val open: (Part) -> Unit
                 val mem = android.app.ActivityManager.MemoryInfo().also { (app.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager).getMemoryInfo(it) }
                 return listOf(
                     Row(info("Verdict", when {
-                        m.frames < 100 -> "move around Browse a bit more first"
+                        m.frames < 100 && m.presses < 20 -> "move around Browse a bit more first"
+                        m.frames < 100 -> if (m.averagePress <= 60) "quick" else if (m.averagePress <= 120) "fine" else "slow here"
                         m.evenPercent >= 90 && m.averagePress <= 60 -> "smooth"
                         m.evenPercent >= 70 && m.averagePress <= 120 -> "fine, a little uneven"
                         else -> "slow here: try Sliding off"
