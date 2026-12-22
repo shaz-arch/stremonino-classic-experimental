@@ -115,7 +115,7 @@ class Smoothness {
     var bad = 0; private set
     var worst = 0L; private set
     private var last = 0L
-    private var presses = 0
+    var presses = 0; private set
     private var pressTotal = 0L
     var slowestPress = 0L; private set
     private var pressedAt = 0L
