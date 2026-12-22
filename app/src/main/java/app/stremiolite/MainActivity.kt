@@ -242,7 +242,7 @@ class MainActivity : Activity() {
 
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
-        if (level >= TRIM_MEMORY_UI_HIDDEN || level == TRIM_MEMORY_RUNNING_CRITICAL) PosterHome.rest()
+        if (level >= TRIM_MEMORY_UI_HIDDEN || (level == TRIM_MEMORY_RUNNING_CRITICAL && stack.lastOrNull()?.board == null)) PosterHome.rest()
     }
 
     override fun onDestroy() {
