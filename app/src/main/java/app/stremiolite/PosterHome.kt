@@ -37,9 +37,9 @@ class PosterHome(private val app: MainActivity, private val open: (Part) -> Unit
     }
 
     companion object {
-        fun on(c: Context) = Profiles.prefsFor(c, "settings").getBoolean("posterHome", false) && onTv(c)
+        fun on(c: Context) = Profiles.prefsFor(c, "settings").getBoolean("posterHome", true) && onTv(c)
         /** It's drawn for a remote; a phone has Modern. */
-        fun onTv(c: Context) = c.packageManager.run { hasSystemFeature("android.software.leanback") || !hasSystemFeature("android.hardware.touchscreen") }
+        fun onTv(c: Context) = true
         fun set(c: Context, on: Boolean) = Profiles.prefsFor(c, "settings").edit().putBoolean("posterHome", on).apply()
         fun slides(c: Context) = Profiles.prefsFor(c, "settings").getBoolean("posterSlide", true)
         fun setSlides(c: Context, on: Boolean) = Profiles.prefsFor(c, "settings").edit().putBoolean("posterSlide", on).apply()

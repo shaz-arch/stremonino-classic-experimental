@@ -102,6 +102,8 @@ class MainActivity : Activity() {
             }
         }
         Net.init(this)
+        if (Account.authKey(this) == null) { Profiles.add(this, "Test", "key", ""); applyLook()
+            History.record(this, History.Watch("tt9000001", "series", "Harbour Lights", "2024", "tt9000001:2:4", "S02E04 The Tide", "50 min", null, null), 1_500_000L, 3_000_000L, false) }
         push(
             when {
                 Profiles.all(this).size > 1 -> Profiles.chooser(this)   // "Who's watching?"
