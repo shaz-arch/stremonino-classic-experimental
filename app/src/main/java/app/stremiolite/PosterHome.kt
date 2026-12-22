@@ -191,7 +191,7 @@ class PosterHome(app: MainActivity, private val open: (Part) -> Unit) : Board(ap
         basketPage.put(fresh)
         // Nothing in the Basket yet: start on Browse instead.
         if (!settled) { settled = true; if (b.empty) part = Part.BROWSE }
-        if (!dates) {
+        if (!dates && Home.allAddons().isNotEmpty()) {
             dates = true
             val missing = NewEpisodes.followedNow(app).any { (id, _) -> NewEpisodes.shows().none { it.id == id } }
             NewEpisodes.load(app, force = missing) { later() }
@@ -460,7 +460,7 @@ class PosterHome(app: MainActivity, private val open: (Part) -> Unit) : Board(ap
             nameInk.color = if (t.id.isEmpty()) THEME.title else THEME.dim
             said.forEachIndexed { i, s -> c.drawText(s, x + (pw - nameInk.measureText(s)) / 2, ty + ph * 0.45f + i * 21 * u, nameInk) }
         }
-        val badge = t.note.ifEmpty { Queue.word(marks[t.id]) }
+        val badge = t.note.ifEmpty { word(marks[t.id]) }
         if (badge.isNotEmpty()) badge(c, badge, x + 8 * u, ty + 8 * u, pw - 30 * u, loud = t.loud)
         if (t.part > 0) bar(c, x, ty + ph, pw.toFloat(), t.part)
     }
@@ -520,6 +520,9 @@ class PosterHome(app: MainActivity, private val open: (Part) -> Unit) : Board(ap
     }
     private val mono = ink(15f, THEME.dim, Typeface.MONOSPACE)
     private val goldHead = ink(19f, THEME.title, space)
+
+    /** A mark in words: the old monospace font has no shapes for most of them. */
+    private fun word(mark: String?): String = if (mark == Marks.FAVOURITE) "favourite" else Queue.word(mark).let { if (it.startsWith("✓")) it else it.substringAfter(' ') }
 
     private fun heading(c: Canvas, wide: Float) {
         if (lines.getOrNull(grid.row)?.kind == Kind.CALENDAR) {
