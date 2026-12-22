@@ -239,7 +239,8 @@ object Streams {
             if (picked != null && resume != null) list += Row("Resume from ${History.clock(resume)}", "►", action = {
                 picked?.let { Player.play(app, it.url, title, listOfNotNull(subs.chosen), watch = watch, internalSubs = subs.internalCandidates(), subtitlesOff = subs.internalOff(), startAt = resume) }
             })
-            if (picked != null) list += Row(if (resume != null) "Play from the start" else "Play", action = {
+            // Only checked so far: "Play now" is already there.
+            if (picked != null && !(checkOnly && !played)) list += Row(if (resume != null) "Play from the start" else "Play", action = {
                 picked?.let { Player.play(app, it.url, title, listOfNotNull(subs.chosen), watch = watch, internalSubs = subs.internalCandidates(), subtitlesOff = subs.internalOff(), startAt = if (resume != null) 0 else freshStart(app, watch, startAt)) }
             })
             // The next episode straight from here, without going back to the episode list.
@@ -379,7 +380,7 @@ object Streams {
                 }
                 screen.rows = rows()
                 // Ready on Resume (or Play) when it's drawn as buttons; Classic's text starts at the top.
-                screen.moveTo = if (screen.board != null) screen.rows.indexOfFirst { it.label.startsWith("Resume") || it.label.startsWith("Play") }.coerceAtLeast(0) else 0
+                screen.moveTo = if (screen.board != null) screen.rows.indexOfFirst { it.action != null && (it.label.startsWith("Resume") || it.label.startsWith("Play")) }.coerceAtLeast(0) else 0
                 app.refresh(screen)
             }
         }
