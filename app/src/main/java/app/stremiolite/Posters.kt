@@ -4,10 +4,12 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
+import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.RectF
+import android.graphics.Shader
 import android.os.Handler
 import android.os.Looper
 import android.util.LruCache
@@ -20,12 +22,19 @@ import java.net.URL
  * Posters for the light poster screens. Each is kept at exactly the size it's drawn, two bytes a dot,
  * and only what's near the remote is fetched: [want] replaces the whole waiting list each time you move.
  */
-class Posters(private val context: Context, private val w: Int, private val h: Int, private val ground: Int, private val ready: () -> Unit) {
+class Posters(
+    private val context: Context, private val w: Int, private val h: Int, private val ground: Int,
+    /** ROUND: corners rounded onto the background. FADE: fades into it at the left and the bottom (artwork behind words). */
+    private val finish: Finish = Finish.ROUND, private val threads: Int = 4, share: Int = 6,
+    private val ready: () -> Unit,
+) {
+    enum class Finish { ROUND, FADE }
+
     private val main = Handler(Looper.getMainLooper())
     private val heap = (context.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager).memoryClass
-    private val room = (heap / 6).coerceIn(6, 24) * 1024 * 1024
+    private val room = (heap / share).coerceIn(3, 24) * 1024 * 1024
     private val kept = object : LruCache<String, Bitmap>(room) { override fun sizeOf(k: String, v: Bitmap) = v.byteCount }
-    private val dir = File(context.cacheDir, "posters-$w").apply { mkdirs() }
+    private val dir = File(context.cacheDir, if (finish == Finish.FADE) "art-$w" else "posters-$w").apply { mkdirs() }
 
     private val lock = Object()
     private var waiting: List<String> = emptyList()
@@ -54,7 +63,10 @@ class Posters(private val context: Context, private val w: Int, private val h: I
     fun get(url: String): Bitmap? = if (url.isEmpty()) null else kept.get(url)
 
     /** The small link for a poster (what to pass to [get] and [want]). */
-    fun link(url: String, id: String): String = PosterLinks.small(url, id).also { if (url.isNotEmpty() && it != url) full[it] = url }
+    fun link(url: String, id: String): String = keep(PosterLinks.small(url, id), url)
+    /** The same for a wide picture, asked for at one of TMDB's widths ([size], e.g. "w780"). */
+    fun wide(url: String, size: String): String = keep(PosterLinks.wide(url, size), url)
+    private fun keep(small: String, url: String): String { if (url.isNotEmpty() && small != url) full[small] = url; return small }
 
     /** Posters likely to be wanted soon: put on the disk in the background. */
     fun later(urls: List<String>) = synchronized(lock) { if (!resting && !closed) { spare = urls; lock.notifyAll() } }
@@ -67,7 +79,7 @@ class Posters(private val context: Context, private val w: Int, private val h: I
             waiting = urls.filter { it.isNotEmpty() && kept.get(it) == null }
             lock.notifyAll()
         }
-        if (workers.isEmpty()) workers = (1..4).map { n -> Thread({ work() }, "poster-$n").apply { isDaemon = true; start() } }
+        if (workers.isEmpty()) workers = (1..threads).map { n -> Thread({ work() }, "poster-$n").apply { isDaemon = true; start() } }
     }
 
     /** Lets every picture go (the player needs the memory); they come back quickly from the disk. */
@@ -155,11 +167,22 @@ class Posters(private val context: Context, private val w: Int, private val h: I
         val from = Rect((raw.width - cw) / 2, (raw.height - ch) / 2, (raw.width + cw) / 2, (raw.height + ch) / 2)
         Canvas(out).apply {
             drawBitmap(raw, from, Rect(0, 0, w, h), Paint(Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG))
-            val corners = Path().apply {
-                fillType = Path.FillType.INVERSE_WINDING
-                addRoundRect(RectF(0f, 0f, w.toFloat(), h.toFloat()), w * 0.07f, w * 0.07f, Path.Direction.CW)
+            if (finish == Finish.FADE) {
+                val p = Paint(Paint.DITHER_FLAG)
+                val clear = ground and 0xFFFFFF
+                val veil = (0x66 shl 24) or clear
+                p.shader = LinearGradient(0f, 0f, w * 0.75f, 0f, ground, veil, Shader.TileMode.CLAMP)
+                drawRect(0f, 0f, w.toFloat(), h.toFloat(), p)
+                p.shader = LinearGradient(0f, h * 0.35f, 0f, h.toFloat(), clear, ground, Shader.TileMode.CLAMP)
+                drawRect(0f, 0f, w.toFloat(), h.toFloat(), p)
+            } else {
+                val corners = Path().apply {
+                    fillType = Path.FillType.INVERSE_WINDING
+                    val r = minOf(w, h) * 0.07f
+                    addRoundRect(RectF(0f, 0f, w.toFloat(), h.toFloat()), r, r, Path.Direction.CW)
+                }
+                drawPath(corners, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ground })
             }
-            drawPath(corners, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ground })
         }
         if (raw !== out) raw.recycle()
         return out

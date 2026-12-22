@@ -17,7 +17,10 @@ class Row(
     var action: (() -> Unit)? = null,
     /** What the Play/Pause button does on this line (start or resume watching straight away). */
     val play: (() -> Unit)? = null,
-)
+) {
+    /** What the line is for, where another screen needs to find it ("next", "favourite", "follow"…). */
+    var kind: String = ""
+}
 
 /** One text screen: a title and a vertical list of rows. */
 class Screen(
@@ -47,8 +50,8 @@ class Screen(
     /** Games: takes the arrows, OK and Play/Pause ("up", "down", "left", "right", "ok", "play") instead of the list. */
     var onKey: ((String) -> Unit)? = null
 
-    /** The poster Home: drawn instead of the list, and given the remote. */
-    var board: PosterHome? = null
+    /** Drawn instead of the list, and given the remote (the light poster screens). */
+    var board: Board? = null
 }
 
 
