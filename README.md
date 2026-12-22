@@ -25,7 +25,7 @@ Local build (JDK 17, Android SDK 35):
 ```
 Output: `app/build/outputs/apk/debug/app-debug.apk`. Optional ADB: `adb install app/build/outputs/apk/debug/app-debug.apk`.
 
-Debug signing keys may differ between CI runs, so a later experimental APK may require uninstalling the experimental app first. Do not uninstall the original app. The production updater and production deep-link filters are disabled; original release/deployment workflows are not used. Drive OAuth callbacks are consequently out of scope in the experimental build.
+Test builds share one signing key (kept in the Actions cache), so they install over each other and the app updates itself (Settings → Check for updates). If the cache has lapsed, the next build needs the experimental app uninstalled first. Do not uninstall the original app. The updater only looks at this repo's test builds; production deep-link filters are disabled; original release/deployment workflows are not used. Drive OAuth callbacks are consequently out of scope in the experimental build.
 
 ## Handover / acceptance checks
 
