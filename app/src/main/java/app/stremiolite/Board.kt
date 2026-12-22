@@ -192,7 +192,7 @@ abstract class Board(protected val app: MainActivity) : View(app) {
 
     // ---- icons, drawn with a line ----------------------------------------------------------------
 
-    enum class Icon { BASKET, GRID, FOLDER, SEARCH, YOU, CHECKOUT, LISTS, FOLLOW, MORE }
+    enum class Icon { BASKET, GRID, FOLDER, ROWS, SEARCH, YOU, CHECKOUT, LISTS, FOLLOW, MORE }
 
     private fun path(f: Path.(Float) -> Unit) = Path().apply { f(u) }
     private val shapes by lazy {
@@ -215,6 +215,7 @@ abstract class Board(protected val app: MainActivity) : View(app) {
         c.translate(x, cy)
         when (p) {
             Icon.GRID -> for (a in 0..1) for (b in 0..1) { val l = (-9 + a * 11) * u; val t = (-9 + b * 11) * u; c.drawRect(l, t, l + 7 * u, t + 7 * u, stroke) }
+            Icon.ROWS -> for (i in -1..1) { c.drawRect(-10 * u, (i * 7 - 1.5f) * u, -7 * u, (i * 7 + 1.5f) * u, stroke); c.drawLine(-2 * u, i * 7 * u, 10 * u, i * 7 * u, stroke) }
             Icon.SEARCH -> { c.drawCircle(-2 * u, -2 * u, 7 * u, stroke); c.drawLine(3 * u, 3 * u, 9 * u, 9 * u, stroke) }
             Icon.YOU -> { c.drawCircle(0f, 0f, 10 * u, stroke); c.drawCircle(0f, -3 * u, 3.2f * u, stroke); box.set(-6 * u, 2 * u, 6 * u, 13 * u); c.drawArc(box, 200f, 140f, false, stroke) }
             Icon.MORE -> { fill.color = ink; for (i in -1..1) c.drawCircle(i * 7 * u, 0f, 2 * u, fill) }
