@@ -100,7 +100,7 @@ function rank(items,prior,mins){
  mins=mins||110;var seen=Object.create(null),fav=groups().toLowerCase().split(',').map(function(x){return x.trim();}).filter(Boolean);
  return items.map(function(x,i){
   if(!x.url||seen[x.url]||out(x))return null;var p=said(x),n=B.score(p,mins,device(x),null),label=(x.name+' '+x.desc+' '+(x.file||'')).toLowerCase();if(n===null)return null;seen[x.url]=true;
-  if(fav.some(function(g){return label.indexOf(g)>=0;}))n+=150;
+  if(fav.some(function(g){return label.indexOf(g)>=0;}))n+=250; // past any difference in quality, but not past a picture that breaks up
   if(prior&&!heavy(x,mins)&&sees(x)!=='no')n+=B.match(p,{group:prior.release||'',quality:prior.said||'',source:prior.source||''});
   return {x:x,score:n-tv(x,mins),i:i};
  }).filter(Boolean).sort(function(a,b){return b.score-a.score||a.i-b.i;}).map(function(a){return a.x;});
