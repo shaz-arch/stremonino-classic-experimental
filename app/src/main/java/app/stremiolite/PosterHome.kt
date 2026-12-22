@@ -91,7 +91,8 @@ class PosterHome(private val app: MainActivity, private val open: (Part) -> Unit
                 )
             }
             s.onShow = { s.rows = build(); app.refresh(s) }
-            s.position = 13
+            s.rows = build()
+            s.position = if (h == null) 0 else 13
             return s
         }
     }
