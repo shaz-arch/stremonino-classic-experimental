@@ -85,7 +85,7 @@ object Player {
                 .putExtra("video", watch?.videoId).putExtra("has_next", watch?.nextVideoId != null).putExtra("next_label", watch?.nextLabel)
             nextSoon = watch?.let { Binge.nextWatch(it) }?.let { nw -> { Streams.prefetch(activity, nw.type, nw.videoId) } }
             History.setPending(activity, watch)
-            PosterHome.rest()
+            activity.restPictures()
             try {
                 activity.startActivityForResult(request, REQUEST_PLAY)
                 activity.playerOpen = true

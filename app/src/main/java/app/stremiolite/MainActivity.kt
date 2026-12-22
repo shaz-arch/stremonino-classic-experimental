@@ -240,7 +240,7 @@ class MainActivity : Activity() {
 
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
-        if (level >= TRIM_MEMORY_UI_HIDDEN || (level == TRIM_MEMORY_RUNNING_CRITICAL && stack.lastOrNull()?.board == null)) PosterHome.rest()
+        if (level >= TRIM_MEMORY_UI_HIDDEN || (level == TRIM_MEMORY_RUNNING_CRITICAL && stack.lastOrNull()?.board == null)) restPictures()
     }
 
     override fun onDestroy() {
@@ -263,7 +263,7 @@ class MainActivity : Activity() {
     }
 
     fun push(screen: Screen) {
-        stack.lastOrNull()?.let { rememberPlace(it); it.onHide?.invoke() }
+        stack.lastOrNull()?.let { rememberPlace(it); it.onHide?.invoke(); it.board?.covered() }
         screen.key?.let { k -> places[k]?.let { screen.position = it } }
         stack.add(screen)
         render()
@@ -277,7 +277,7 @@ class MainActivity : Activity() {
             return
         }
         stack.last().let { rememberPlace(it) }
-        stack.removeAt(stack.lastIndex).onHide?.invoke()
+        stack.removeAt(stack.lastIndex).let { it.onHide?.invoke(); it.board?.close() }
         render()
         stack.last().onShow?.invoke()
     }
@@ -296,7 +296,8 @@ class MainActivity : Activity() {
      * unless the screen asked to move the cursor ([Screen.moveTo]).
      */
     fun refresh(screen: Screen) {
-        if (stack.lastOrNull() !== screen || isFinishing || screen.board != null) return
+        if (stack.lastOrNull() !== screen || isFinishing) return
+        screen.board?.let { it.refreshed(); return }
         adapter.rows = screen.rows
         adapter.notifyDataSetChanged()
         showImage(screen)
@@ -349,11 +350,14 @@ class MainActivity : Activity() {
 
     /** Swaps the top screen for another (the up-next countdown handing over to playback). */
     fun replaceTop(screen: Screen) {
-        stack.removeAt(stack.lastIndex).onHide?.invoke()
+        stack.removeAt(stack.lastIndex).let { it.onHide?.invoke(); it.board?.close() }
         stack.add(screen)
         render()
         screen.onShow?.invoke()
     }
+
+    /** The player is about to open, or memory is short: every poster screen lets its pictures go. */
+    fun restPictures() = stack.forEach { it.board?.rest() }
 
     fun isTop(screen: Screen) = stack.lastOrNull() === screen
     fun inStack(screen: Screen) = stack.any { it === screen }
@@ -449,7 +453,8 @@ class MainActivity : Activity() {
         val screen = stack.last()
         val board = screen.board
         if (board != null) {
-            if (board.parent == null) { boards.removeAllViews(); boards.addView(board) }
+            if (board.parent == null) boards.addView(board)
+            for (i in boards.childCount - 1 downTo 0) boards.getChildAt(i).let { if (it !== board) boards.removeViewAt(i) }
             boards.visibility = View.VISIBLE
             findViewById<View>(R.id.root).visibility = View.INVISIBLE
             board.shown()
