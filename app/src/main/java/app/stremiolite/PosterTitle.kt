@@ -224,7 +224,7 @@ class PosterTitle(app: MainActivity, private val item: Meta, private val textPag
             problem.isNotEmpty() -> problem
             st == null -> ""
             plays -> "last check: plays" + if (st.found.isNotEmpty()) " · ${st.found}" else ""
-            else -> "last check: " + st.detail.replaceFirstChar { it.lowercase() }
+            else -> "last check: " + if (Regex("S\\d.*").matches(st.detail)) st.detail else st.detail.replaceFirstChar { it.lowercase() }
         }
         if (f == null) { acts = emptyList(); sits = ""; return }
 
