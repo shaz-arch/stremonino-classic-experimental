@@ -163,6 +163,8 @@ class ClassicPlayerActivity : Activity() {
 
         val view = PlayerView(this).apply {
             useController = false
+            // The last picture stays while subtitles are reopened with new times.
+            setKeepContentOnPlayerReset(true)
             isFocusable = false
             setShutterBackgroundColor(android.graphics.Color.BLACK)
             subtitleView?.apply {
@@ -558,10 +560,10 @@ class ClassicPlayerActivity : Activity() {
         step("Size", SUB_SIZES[size].first, { keep("subSize", (size - 1).coerceAtLeast(0)) }, { keep("subSize", (size + 1).coerceAtMost(SUB_SIZES.lastIndex)) })
         val height = prefs.getInt("subHeight", 0).coerceIn(SUB_HEIGHTS.indices)
         step("Height", SUB_HEIGHTS[height], { keep("subHeight", (height - 1).coerceAtLeast(0)) }, { keep("subHeight", (height + 1).coerceAtMost(SUB_HEIGHTS.lastIndex)) })
-        if (subFiles.isNotEmpty() && !textOff) step("Out of time?", when {
+        if (subFiles.isNotEmpty() && !textOff) step("Timing", when {
             delay == 0L -> "in time"
-            delay < 0 -> "%.2f s sooner".format(-delay / 1000.0)
-            else -> "%.2f s later".format(delay / 1000.0)
+            delay < 0 -> "${-delay / 1000.0} s sooner"
+            else -> "${delay / 1000.0} s later"
         }, { shift(-250) }, { shift(250) })
 
         head("Sound")
