@@ -17,7 +17,7 @@ jobs:
           python3 mk.py
           chmod +x gradlew && ./gradlew :app:assembleDebug --no-daemon -q
           cat > srv.js <<'J'
-          const h=require('http'),f=require('fs');h.createServer((q,r)=>{const p='media'+q.url;if(!f.existsSync(p)){r.writeHead(404);return r.end();}const n=f.statSync(p).size,m=/bytes=(\d+)-(\d*)/.exec(q.headers.range||''),a=m?+m[1]:0,b=m&&m[2]?+m[2]:n-1;r.writeHead(m?206:200,{'Content-Length':b-a+1,'Accept-Ranges':'bytes','Content-Range':`bytes ${a}-${b}/${n}`});f.createReadStream(p,{start:a,end:b}).pipe(r);}).listen(8000);
+          const h=require('http'),f=require('fs');h.createServer((q,r)=>{const p='media'+q.url.split('?')[0];if(!f.existsSync(p)){r.writeHead(404);return r.end();}const n=f.statSync(p).size,m=/bytes=(\d+)-(\d*)/.exec(q.headers.range||''),a=m?+m[1]:0,b=m&&m[2]?+m[2]:n-1;r.writeHead(m?206:200,{'Content-Length':b-a+1,'Accept-Ranges':'bytes','Content-Range':`bytes ${a}-${b}/${n}`});f.createReadStream(p,{start:a,end:b}).pipe(r);}).listen(8000);
           J
           nohup node srv.js > /dev/null 2>&1 &
       - uses: reactivecircus/android-emulator-runner@v2
