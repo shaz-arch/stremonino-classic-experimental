@@ -1,5 +1,8 @@
 package app.stremiolite
 
+import org.json.JSONArray
+import org.json.JSONObject
+
 /**
  * Where the remote is on a screen of poster rows, and what that means for the screen: which rows and
  * posters are in view, and where each row slides to. Plain sums, no Android, so it can be checked anywhere.
@@ -63,16 +66,45 @@ class PosterGrid(
     }
 }
 
-/** Poster links, asked for at a size an old stick can take. */
+/** Poster links, asked for at a size an old stick can take (drawn about 225 dots wide). */
 object PosterLinks {
-    private val tmdb = Regex("(image\\.tmdb\\.org(?:/|%2F)t(?:/|%2F)p(?:/|%2F))(original|w500|w780|w1280)(/|%2F)", RegexOption.IGNORE_CASE)
+    // Any size at all: add-ons use "original", "w500", "w600_and_h900_bestv2" and others.
+    private val tmdb = Regex("(image\\.tmdb\\.org(/|%2F)t(?:/|%2F)p(?:/|%2F))([A-Za-z0-9_]+)(/|%2F)", RegexOption.IGNORE_CASE)
     private val hub = Regex("(images\\.metahub\\.space(?:/|%2F)poster(?:/|%2F))(large|medium)(/|%2F)", RegexOption.IGNORE_CASE)
+    private val tvdb = Regex("^(https?://artworks\\.thetvdb\\.com/banners/.*posters/.*?)(\\.\\w+)$")
+    private val already = Regex("w(92|94|130|154|185|188|220|300|342)(_.*)?", RegexOption.IGNORE_CASE)
 
     fun small(url: String, id: String): String = when {
-        url.startsWith("http") -> hub.replace(tmdb.replace(url, "$1w342$3"), "$1small$3")
+        url.startsWith("http") -> url
+            .let { u -> tmdb.replace(u) { m -> if (already.matches(m.groupValues[3])) m.value else m.groupValues[1] + "w300_and_h450_bestv2" + m.groupValues[4] } }
+            .let { u -> hub.replace(u, "$1small$3") }
+            .let { u -> if (tvdb.matches(u) && !u.substringBeforeLast('.').endsWith("_t")) tvdb.replace(u, "$1_t$2") else u }
         Regex("tt\\d+").matches(id) -> "https://images.metahub.space/poster/small/$id/img"
         else -> ""
     }
+}
+
+/** A Browse row as last seen, small enough to keep on the device, so it's there at once next time. */
+object PosterRows {
+    fun write(list: List<Meta>, at: Long): String {
+        val a = JSONArray()
+        list.forEach { m ->
+            a.put(JSONArray().put(m.id).put(m.type).put(m.name).put(m.year).put(m.rating).put(m.runtime)
+                .put(m.genres.take(3).joinToString("|")).put(m.description.take(240)).put(m.poster))
+        }
+        return JSONObject().put("at", at).put("titles", a).toString()
+    }
+
+    /** The titles and when they were fetched, or null if there's nothing usable. */
+    fun read(text: String): Pair<List<Meta>, Long>? = try {
+        val o = JSONObject(text)
+        val a = o.getJSONArray("titles")
+        (0 until a.length()).map { i ->
+            val t = a.getJSONArray(i)
+            Meta(t.getString(0), t.getString(1), t.getString(2), t.getString(3), t.getString(4), t.getString(5),
+                t.getString(6).split('|').filter { it.isNotEmpty() }, t.getString(7), t.getString(8))
+        }.takeIf { it.isNotEmpty() }?.let { it to o.getLong("at") }
+    } catch (e: Exception) { null }
 }
 
 /** Counts how evenly the screen is drawn, to see whether a device is quick enough. */
