@@ -46,6 +46,9 @@ class Screen(
 
     /** Games: takes the arrows, OK and Play/Pause ("up", "down", "left", "right", "ok", "play") instead of the list. */
     var onKey: ((String) -> Unit)? = null
+
+    /** The poster Home: drawn instead of the list, and given the remote. */
+    var board: PosterHome? = null
 }
 
 

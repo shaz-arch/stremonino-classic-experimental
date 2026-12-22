@@ -32,6 +32,8 @@ class MainActivity : Activity() {
     private lateinit var list: ListView
     private lateinit var sideImage: ImageView
     private lateinit var adapter: RowAdapter
+    /** Holds the poster Home while it's the screen showing. */
+    private lateinit var boards: android.widget.FrameLayout
 
     override fun onCreate(savedInstanceState: Bundle?) {
         startedAt = System.currentTimeMillis()
@@ -64,6 +66,8 @@ class MainActivity : Activity() {
         sideImage = findViewById(R.id.side_image)
         adapter = RowAdapter(layoutInflater, this)
         list.adapter = adapter
+        boards = android.widget.FrameLayout(this).apply { visibility = View.GONE }
+        addContentView(boards, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
 
         list.setOnItemClickListener { _, _, position, _ -> choose(position) }
         // Phones and tablets have no Left/Right keys for paging: give long lists a drag handle instead.
@@ -209,6 +213,7 @@ class MainActivity : Activity() {
         // A profile locked (or unlocked) on another device: follow it here.
         KidsGuard.syncSoon(this) { Home.redraw() }
         TvRemote.listen(this)
+        stack.lastOrNull()?.board?.shown()
         PhoneShare.resume(this)
     }
 
@@ -233,8 +238,14 @@ class MainActivity : Activity() {
         clockHandler.postDelayed(tick, step - System.currentTimeMillis() % step + 20L)
     }
 
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= TRIM_MEMORY_UI_HIDDEN || level == TRIM_MEMORY_RUNNING_CRITICAL) PosterHome.rest()
+    }
+
     override fun onDestroy() {
         stack.lastOrNull()?.onHide?.invoke()
+        stack.forEach { it.board?.close() }
         super.onDestroy()
     }
 
@@ -274,6 +285,7 @@ class MainActivity : Activity() {
     /** Throw away the whole history and start again from [screen] (after sign-in or sign-out). */
     fun resetTo(screen: Screen) {
         stack.lastOrNull()?.onHide?.invoke()
+        stack.forEach { it.board?.close() }
         stack.clear()
         push(screen)
     }
@@ -284,7 +296,7 @@ class MainActivity : Activity() {
      * unless the screen asked to move the cursor ([Screen.moveTo]).
      */
     fun refresh(screen: Screen) {
-        if (stack.lastOrNull() !== screen || isFinishing) return
+        if (stack.lastOrNull() !== screen || isFinishing || screen.board != null) return
         adapter.rows = screen.rows
         adapter.notifyDataSetChanged()
         showImage(screen)
@@ -435,6 +447,18 @@ class MainActivity : Activity() {
 
     private fun render() {
         val screen = stack.last()
+        val board = screen.board
+        if (board != null) {
+            if (board.parent == null) { boards.removeAllViews(); boards.addView(board) }
+            boards.visibility = View.VISIBLE
+            findViewById<View>(R.id.root).visibility = View.INVISIBLE
+            board.shown()
+            return
+        }
+        if (boards.visibility != View.GONE) {
+            boards.visibility = View.GONE
+            findViewById<View>(R.id.root).visibility = View.VISIBLE
+        }
         val rice = Look.rice(this)
         titleView.text = buildString {
             // Ricing: the whole way here (⌂ › Settings › Look), its start cut off if too long.
@@ -493,6 +517,7 @@ class MainActivity : Activity() {
                 return true
             }
         }
+        stack.lastOrNull()?.board?.let { if (it.key(event)) return true }
         when (event.keyCode) {
             KeyEvent.KEYCODE_BACK -> {
                 // Act on key-up only, so one press never goes back two screens.

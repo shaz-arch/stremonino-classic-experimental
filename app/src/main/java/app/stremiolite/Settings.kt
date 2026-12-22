@@ -585,6 +585,11 @@ object Settings {
                 Row("Arrange your Index", "►", opens = { Arrange.screen(app) }),
                 Row("Hide rows", "►", opens = { rowsScreen(app) }),
                 Row("──── Look ────"),
+                *(if (!PosterHome.onTv(app)) emptyList() else listOf(
+                    Row("Home", "◄ ${if (PosterHome.on(app)) "Posters (trying it out)" else "Text"} ►", action = {
+                        PosterHome.set(app, !PosterHome.on(app)); app.applyLook(); app.resetTo(Home.screen(app))
+                    }),
+                )).toTypedArray(),
                 lookRow, themeRow,
                 Row("Your own colours", (if (prefs(app).getInt("theme", 0) == Look.OWN) "in use  " else "") + "►", opens = { RiceUi.colours(app) }),
                 Row("Lines and bars", "►", opens = { RiceUi.style(app) }),
