@@ -159,7 +159,9 @@ function billboard(f){
  var out=[],seen=Object.create(null);[['CONTINUE','CONTINUE WATCHING'],['NEXT','NEXT WATCH'],['READY','READY TO WATCH'],['WAITING','COMING BACK'],['CHECKOUT','IN CHECKOUT']].forEach(function(p){var i=f[p[0]][0];if(i&&!seen[i.titleId]){seen[i.titleId]=true;out.push({label:p[1],item:i});}});return out;
 }
 /** The shared settings the rows need, and only those (the record holds private keys too). */
-function settings(){var s=body('stremiolite:settings')||{};return {layout:typeof s.layout==='string'?s.layout:'',hidden:Array.isArray(s.hiddenRows)?s.hiddenRows:[],hideWatched:s.hideWatched===true};}
+function settings(){var s=body('stremiolite:settings')||{};return {layout:typeof s.layout==='string'?s.layout:'',hidden:Array.isArray(s.hiddenRows)?s.hiddenRows:[],hideWatched:s.hideWatched===true,autoFollow:s.autoFollow===true};}
+/** Spots you saved in this film or episode: [{at (seconds), day}]. */
+function moments(video){return entries('stremiolite:moments').map(function(e){var i=e.id.lastIndexOf('@');return {video:e.id.slice(0,i),at:Number(e.id.slice(i+1))/1000,day:e.year};}).filter(function(m){return m.video===video&&isFinite(m.at);}).sort(function(a,b){return a.at-b.at;});}
 /** Each folder's status, as Modern words it. */
 function status(k,f){
  var a=f[k]||[],n=a.length;function plural(c,w){return c+' '+w+(c===1?'':'s');}function count(fn){return a.filter(fn).length;}
@@ -170,5 +172,5 @@ function status(k,f){
  if(k==='CHECKOUT'){var ok=count(function(i){return i.plays;}),known=count(function(i){return i.known;});return [ok?ok+' play now':'',known-ok?(known-ok)+' to wait for':'',n-known?(n-known)+' not checked lately':''].filter(Boolean).join(' · ');}
  return plural(n,'title');
 }
-window.StremoninoQueue={settings:settings,set:set,absorb:absorb,known:known,title:title,left:left,clock:clock,update:update,clear:clear,ready:function(){return ready;},version:function(){return version;},read:read,billboard:billboard,status:status,keepShow:keepShow,showDates:showDates,dayKey:dayKey,dayName:dayName};
+window.StremoninoQueue={settings:settings,moments:moments,set:set,absorb:absorb,known:known,title:title,left:left,clock:clock,update:update,clear:clear,ready:function(){return ready;},version:function(){return version;},read:read,billboard:billboard,status:status,keepShow:keepShow,showDates:showDates,dayKey:dayKey,dayName:dayName};
 }());

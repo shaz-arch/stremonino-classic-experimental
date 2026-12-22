@@ -299,5 +299,5 @@ function show(which,focus,again_){
  banded='';page=null;draw(false);if(focus)want=!refocus();
 }
 function hide(){if(page&&on)page.top=scroll.scrollTop;on=false;home.hidden=true;bandTimers.forEach(clearTimeout);clearTimeout(rest);}
-window.StremoninoBrowse={show:show,hide:hide,key:key,changed:changed,refocus:function(){if(seenNow())changed();return refocus();},forget:function(){reset();made=null;madeFrom='';store=Object.create(null);run++;if(find)find.input.value='';},loaded:function(){var a=[];Object.keys(store).forEach(function(k){a=a.concat(store[k].items||[]);});return a.slice(0,160);}};
+window.StremoninoBrowse={counts:function(){return made?[made.front.length,made.tree.count]:null;},show:show,hide:hide,key:key,changed:changed,refocus:function(){if(seenNow())changed();return refocus();},forget:function(){reset();made=null;madeFrom='';store=Object.create(null);run++;if(find)find.input.value='';},loaded:function(){var a=[];Object.keys(store).forEach(function(k){a=a.concat(store[k].items||[]);});return a.slice(0,160);}};
 }());

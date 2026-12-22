@@ -59,7 +59,7 @@ function target(){
 }
 function badge(t){var ep=t.video?' · '+code(t.video):'';return t.kind==='none'?'SHOW':t.kind==='resume'?'CONTINUE'+ep:t.kind==='next'?'NEXT UP'+ep:t.kind==='picked'?'PICKED'+ep:t.kind==='watched'?(m.type==='movie'?'WATCHED ✓':'ALL WATCHED ✓'):m.type==='movie'?'FILM':'START'+ep;}
 function playLabel(t){var ep=t.video?' · '+code(t.video):'';if(t.at>0)return 'Resume'+ep+' from '+queue.clock(t.at*1000)+(t.of?' of '+queue.clock(t.of*1000):'');return (t.kind==='watched'?'Play again':'Play best')+ep;}
-function context(v){var n=v&&after(v);return {id:v?v.id:m.id,metaId:m.id,type:m.type,title:m.name,episode:v?'S'+v.season+' E'+v.episode+' · '+v.title:'',poster:app().art(m,'poster'),background:app().art(m,'background'),next:!!n,nextReleased:n?n.released:'',nextId:n?n.id:null,nextEpisode:n?'S'+n.season+' E'+n.episode+' · '+n.title:'',videoIds:v?videoIds():[]};}
+function context(v){var n=v&&after(v);return {facts:[m.year,m.rating?'★ '+m.rating:''].filter(Boolean).join('  ·  '),id:v?v.id:m.id,metaId:m.id,type:m.type,title:m.name,episode:v?'S'+v.season+' E'+v.episode+' · '+v.title:'',poster:app().art(m,'poster'),background:app().art(m,'background'),next:!!n,nextReleased:n?n.released:'',nextId:n?n.id:null,nextEpisode:n?'S'+n.season+' E'+n.episode+' · '+n.title:'',videoIds:v?videoIds():[]};}
 function status(){var t=target(),q=queue.title(m.id,m.type);return q.checks[t.video?t.video.id:m.id]||(t.video?q.checks[m.id]:null)||null;}
 function streamLine(q){
  if(finding)return finding;var s=status();if(s)return 'last check: '+(s.group==='READY'?'plays'+(s.found?' · '+s.found:''):s.detail.charAt(0).toLowerCase()+s.detail.slice(1));
@@ -152,7 +152,7 @@ function followStream(){
  look(function(n,sure){if(n)say('It has '+n+(n===1?' stream':' streams')+' already: try Play best');else if(sure)go();else say('Couldn\'t check for streams just now, so nothing was changed.');});
 }
 function look(done){
- var mine=token,t=target();if(!media.providers().length){say('Sign in under You › Settings to look for streams.');return;}
+ var mine=token,t=target();if(!media.providers().length){say('Sign in under You › Logins to look for streams.');return;}
  finding='finding streams…';drawTop();media.resolve(context(t.video),function(r){if(token!==mine)return;var n=r.streams.length,sure=!!r.matched&&!r.errors.length;finding=n?'✓ '+n+(n===1?' stream':' streams'):sure?'no stream yet':'couldn\'t check every source';drawTop();done(n,sure);});
 }
 function morePanel(){
@@ -164,7 +164,8 @@ function morePanel(){
  openPanel(m.name,'',a);
 }
 function play(best){var t=target();if(t.kind==='none'||!loaded&&m.type==='series')return;window.StremoninoPlayer.open(context(t.video),el('tPlay'),t.video?nextContext:null,best);}
-function nextContext(){var t=target(),n=t.video&&after(t.video);if(!n)return null;picked=n.id;season=String(n.season);drawTop();drawSeasons();drawCards();return context(n);}
+/** After [c], the episode that was playing (by now it may be marked watched, so not worked out from that). */
+function nextContext(c){var v=c&&find(c.id)||target().video,n=v&&after(v);if(!n)return null;picked=n.id;season=String(n.season);drawTop();drawSeasons();drawCards();return context(n);}
 // ── Opening, closing and the remote ────────────────────────────────────
 function open(title,from,video){
  token++;var mine=token;m=title;origin=from||null;failed=false;loaded=title.type==='movie';groups={};seasons=[];picked='';lit='';at='play';act=0;card=0;finding=null;busy=false;

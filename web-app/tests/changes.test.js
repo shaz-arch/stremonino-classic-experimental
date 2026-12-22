@@ -35,6 +35,12 @@ const film={id:'tt1',type:'movie',name:'Film (2025)',year:'2025'},show={id:'tt9'
  // A stream
  await edit('checkout',film,true);assert.equal(await edit('stream',film,true),null);assert.deepEqual(JSON.parse(JSON.stringify(body('waiting'))),[{id:'tt1',type:'movie',name:'Film (2025)',year:'2025',ready:0}]);assert(!ids('basket').includes('tt1'));
  assert.equal(await edit('stream',film,false),null);assert.deepEqual(ids('waiting'),[]);assert.equal(body('following').films.length,0);
+ // Moments and shared switches: everything else in those records is kept
+ rec('moments',[{id:'tt1@5000',type:'',name:'Film',year:'2026-12-01'},{id:'tt2@9000',type:'',name:'Two',year:'2026-12-01'}]);assert.equal(await edit('moment',film,{video:'tt1',at:7000,day:'2026-12-22'}),null);assert.deepEqual(ids('moments'),['tt2@9000','tt1@7000']);assert.equal(Q.moments('tt1')[0].at,7);
+ assert.equal(await edit('moment',film,{video:'tt1',clear:true}),null);assert.deepEqual(ids('moments'),['tt2@9000']);
+ assert.match(await edit('setting',film,{key:'autoFollow',on:true}),/aren't on your account/);
+ rec('settings',{autoFollow:false,tmdbKey:'PRIVATE',layout:'{}',updated:5});assert.equal(await edit('setting',film,{key:'autoFollow',on:true}),null);let st=body('settings');assert(st.autoFollow===true&&st.tmdbKey==='PRIVATE'&&st.layout==='{}'&&st.updated>5);assert(Q.settings().autoFollow);
+ assert.match(await edit('setting',film,{key:'tmdbKey',on:true}),/can't be changed/);assert.equal(body('settings').tmdbKey,'PRIVATE');
  // Lists and playlists
  assert.equal(await edit('list',film,{list:'a',on:true}),null);assert.deepEqual(ids('mylist:a'),['tt1']);assert(Q.title('tt1','movie').lists[0].on);assert.match(await edit('list',film,{list:'gone',on:true}),/isn't on your account/);
  assert.equal(await edit('playlist',film,'main'),null);assert.equal(body('tiers')[0].year,'main');assert.equal(body('tiers')[0].show,'me');assert.equal(await edit('playlist',film,''),null);assert.deepEqual(body('tiers'),[]);

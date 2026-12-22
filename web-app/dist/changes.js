@@ -3,7 +3,7 @@
 // Changes to the Basket's account records, as the shared core makes them (Queue.kt, CheckOut.kt,
 // Pinned.kt, Following.kt, MyLists.kt, Tiers.kt). Pure: given the records as the account has them
 // NOW, returns the ones to send. Anything it can't read safely throws, and then nothing is sent.
-var P='stremiolite:',ID={basket:P+'basket',next:P+'next',waiting:P+'waiting',following:P+'following',pinned:P+'pinned',lists:P+'mylists',tiers:P+'tiers'};
+var P='stremiolite:',ID={basket:P+'basket',next:P+'next',waiting:P+'waiting',following:P+'following',pinned:P+'pinned',lists:P+'mylists',tiers:P+'tiers',moments:P+'moments',settings:P+'settings'};
 function titles(list){return P+'mylist:'+list;}
 function copy(o){return JSON.parse(JSON.stringify(o));}
 function fresh(id,type,name,now){return {_id:id,name:name,type:type,poster:'',posterShape:'poster',removed:true,temp:true,_ctime:now,_mtime:now,state:{lastWatched:now,timeWatched:0,timeOffset:0,overallTimeWatched:0,timesWatched:0,flaggedWatched:0,duration:0,video_id:null,watched:null,noNotif:false},behaviorHints:{defaultVideoId:null,featuredVideoId:null,hasScheduledVideos:false}};}
@@ -44,6 +44,14 @@ var OPS={
    if(was)o.follow=o.follow.map(function(x){return x&&x.id===t.id?e:x;});else o.follow.push(e);});}},
  // [value]: {list, on}
  list:{ids:function(v){return [ID.lists,titles(v.list)];},go:function(w,t,v,now,recs){if(!has(read(recs[ID.lists],[]),v.list))throw Error('That list isn\'t on your account any more.');if(v.on)w.on(titles(v.list),entry(t));else w.off(titles(v.list),t.id);}},
+ // A spot saved in a film or episode (Moments.kt). [value]: {video, at (ms), day}, or {video, clear}.
+ moment:{ids:[ID.moments],go:function(w,t,v){w.list(ID.moments,function(a){
+  function near(e){var i=e&&typeof e.id==='string'?e.id.lastIndexOf('@'):-1;return i>0&&e.id.slice(0,i)===v.video&&(v.clear||Math.abs(Number(e.id.slice(i+1))-v.at)<5000);}
+  var b=a.filter(function(e){return !near(e);});if(v.clear)return b.length===a.length?a:b;b.push({id:v.video+'@'+Math.round(v.at),type:'',name:t.name,year:v.day});return b.slice(-400);});}},
+ // One of your shared switches; everything else in that record (private keys too) is left as it is.
+ setting:{ids:[ID.settings],go:function(w,t,v,now,recs){
+  if(['autoFollow','hideWatched'].indexOf(v.key)<0||typeof v.on!=='boolean')throw Error('That setting can\'t be changed here.');if(!recs[ID.settings])throw Error('Your settings aren\'t on your account yet: open Stremonino on your phone once.');
+  var o=read(recs[ID.settings],{});if(o[v.key]===v.on)return;o[v.key]=v.on;o.updated=now;w.out.push(write(recs[ID.settings],ID.settings,o,new Date(now).toISOString()));}},
  // One playlist at a time; who it's for is kept.
  playlist:{ids:[ID.tiers],go:function(w,t,tier){w.list(ID.tiers,function(a){var was=a.filter(function(e){return e&&e.id===t.id;})[0];if(!tier)return was?without(a,t.id):a;var e=entry(t);e.year=tier;if(was&&was.show)e.show=was.show;return without(a,t.id).concat([e]);});}}
 };

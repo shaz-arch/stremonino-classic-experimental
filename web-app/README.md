@@ -269,3 +269,9 @@ Original Android repositories unchanged.
 - `browse.js` draws Browse, the Index and Search. Rows are built only while they're near the remote. `kit.js` holds the pieces it shares with the Basket.
 - `tests/rows.fixture.json` holds answers produced by the shared Kotlin core, which the TV must match.
 - Left out: rows made by the Taste lab (For you, Your groups, Your profile), Ask AI, and arranging rows from the TV.
+
+## Web 4.0: the player, streams and You
+
+- `player.js`: finding streams, the list to choose from, and the player, with the remote working as in Modern's own player. `skips.js` asks TheIntroDB and IntroDB where intros and credits are (only the title's public id is sent). Moments are kept in the account's `stremiolite:moments` record.
+- `you.js`: Modern's two panes. "Follow shows I start" and "Show watched films" change those two switches in the shared settings record and nothing else in it. `ask.js` is the keyboard for typing with a remote.
+- "Stay signed in" keeps the session key in this browser for 7 days, starting again each time the app opens.
