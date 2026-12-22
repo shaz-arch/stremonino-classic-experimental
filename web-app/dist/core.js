@@ -55,6 +55,14 @@ function mbps(x,mins){return mins>0?size(x)*8590/(mins*60):0;}
 function ceiling(v){if(v>0)save('stw-heavy',{v:Math.max(4,Math.round(v*10)/10),at:Date.now()});var h=read('stw-heavy',{});return h&&h.v>0&&Date.now()-h.at<1209600000?h.v:0;}
 /** Too much for a TV's browser to keep up with for a whole film. */
 function heavy(x,mins){var r=mbps(x,mins),c=ceiling();return r>25||c>0&&r>c;}
+/** What the picture asks of the decoder, hardest first: 'dv' Dolby Vision, 'ten' HDR and other 10-bit, 'hevc', or ''. */
+var KINDS=['dv','ten','hevc'],KINDNAMES={dv:'Dolby Vision',ten:'HDR and 10-bit',hevc:'H.265'};
+function kind(x){var t=(x.name+' '+x.desc+' '+(x.file||'')).toUpperCase();return /\bDV\b|DOLBY ?VISION|\bDOVI\b/.test(t)?'dv':/HDR|\bHLG\b|10.?BIT|\bHI10P?\b/.test(t)?'ten':/HEVC|[XH]\.?265/.test(t)?'hevc':'';}
+/** Kinds whose picture has broken up on this TV, as you told it. [k]: one more; '' forgets them all. */
+function broken(k){if(k==='')save('stw-broken',[]);var a=read('stw-broken',[]);a=Array.isArray(a)?a.filter(function(n){return KINDS.indexOf(n)>=0;}):[];if(k&&KINDS.indexOf(k)>=0&&a.indexOf(k)<0){a.push(k);save('stw-broken',a);}return a;}
+/** This stream is one of those kinds, or a harder one. */
+function breaks(x){var k=KINDS.indexOf(kind(x));return k>=0&&broken().some(function(b){return k<=KINDS.indexOf(b);});}
+function brokenNames(){return broken().map(function(k){return KINDNAMES[k];}).join(', ');}
 /** Marked down for its weight: from 15 Mb/s gently, past what the TV has managed hard. */
 function weight(x,mins){
  var r=mbps(x,mins),gb=size(x),c=ceiling(),n=0;if(!r)return x.quality>1080?6:/REMUX/i.test(x.name+' '+x.desc+' '+(x.file||''))?8:0;
@@ -68,8 +76,8 @@ function rank(items,prior,mins){
  if(!x.url||seen[x.url]||get('limit')&&x.quality>get('limit')||get('size')&&gb>get('size'))return null;
  seen[x.url]=true;
  if(fav.some(function(g){return label.indexOf(g)>=0;}))score+=25;
- if(prior&&prior.provider===x.provider&&!heavy(x,mins)){score+=5;if(x.quality&&x.quality===prior.quality)score+=14;if(prior.group&&prior.group===x.group)score+=50;}
- if(/\b(cam|camrip|hdcam|telesync|hdts)\b/.test(label))score-=40;if(silent(x))score-=18;if(blind(x))score-=30;score-=weight(x,mins);
+ var k=kind(x);if(prior&&prior.provider===x.provider&&!heavy(x,mins)&&k!=='dv'&&!breaks(x)){score+=5;if(x.quality&&x.quality===prior.quality)score+=14;if(prior.group&&prior.group===x.group)score+=50;}
+ if(/\b(cam|camrip|hdcam|telesync|hdts)\b/.test(label))score-=40;if(silent(x))score-=18;if(blind(x))score-=30;score-=weight(x,mins)+({dv:12,ten:5,hevc:1}[k]||0);if(breaks(x))score-=40;
  return {x:x,score:score,i:i};
  }).filter(Boolean).sort(function(a,b){return b.score-a.score||a.i-b.i;}).map(function(a){return a.x;});
 }
@@ -95,5 +103,5 @@ function applyCode(raw){
  if(!portable.every(function(k,i){var value=options[k][Number(s.charAt(i+2))];if(value===undefined)return false;next[k]=value;return true;}))return false;
  if(!save('stw-options'+suffix,next))return false;prefs=next;return true;
 }
-window.StremoninoCore={minutes:minutes,mbps:mbps,ceiling:ceiling,heavy:heavy,marks:marks,mark:mark,unmark:unmark,code:code,applyCode:applyCode,profile:profile,slot:slot,select:select,rename:rename,get:get,set:set,step:step,release:release,out:out,silent:silent,blind:blind,summary:summary,language:language,cycle:cycle,groups:groups,list:list,has:has,toggle:toggle,size:size,rank:rank,matches:matches,languages:Object.keys(languages)};
+window.StremoninoCore={kind:kind,broken:broken,breaks:breaks,brokenNames:brokenNames,minutes:minutes,mbps:mbps,ceiling:ceiling,heavy:heavy,marks:marks,mark:mark,unmark:unmark,code:code,applyCode:applyCode,profile:profile,slot:slot,select:select,rename:rename,get:get,set:set,step:step,release:release,out:out,silent:silent,blind:blind,summary:summary,language:language,cycle:cycle,groups:groups,list:list,has:has,toggle:toggle,size:size,rank:rank,matches:matches,languages:Object.keys(languages)};
 }());

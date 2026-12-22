@@ -68,7 +68,7 @@ function drawStreams(text){
  if(names.length>1)[''].concat(names).forEach(function(n){var b=stop(make('button','bchip'+(n===only?' on':''),n||'All'),'p:'+n);b.onclick=function(){only=n;drawStreams();};bar.appendChild(b);});bar.hidden=names.length<2;
  function row(x,left){
   var b=stop(make('button','s-row'+(x===best&&!left?' best':'')+(left||failed[x.url]?' out':'')),x.url);if(active&&active.url===x.url&&ui)b.appendChild(make('span','bp-badge','PLAYING NOW'));else if(x===best&&!left)b.appendChild(make('span','bp-badge loud','PLAY BEST\'S PICK'));
-  b.appendChild(make('strong','',core.summary(x)));b.appendChild(make('span','',failed[x.url]?'wouldn\'t play: '+why[x.url]:left?'left out: '+core.out(x):[core.blind(x)?'this browser may not play it':'',core.silent(x)?'may have no sound here':'',core.heavy(x,mins())?'heavy for this TV ('+Math.round(core.mbps(x,mins()))+' Mb/s)':'',x.provider,(x.name+' '+x.desc).replace(/\s+/g,' ')].filter(Boolean).join(' · ')));b.onclick=function(){tries=0;chain=false;start(x);};list.appendChild(b);
+  b.appendChild(make('strong','',core.summary(x)));b.appendChild(make('span','',failed[x.url]?'wouldn\'t play: '+why[x.url]:left?'left out: '+core.out(x):[core.blind(x)?'this browser may not play it':'',core.silent(x)?'may have no sound here':'',core.breaks(x)?'this kind broke up here before':core.kind(x)==='dv'?'Dolby Vision may break up here':'',core.heavy(x,mins())?'heavy for this TV ('+Math.round(core.mbps(x,mins()))+' Mb/s)':'',x.provider,(x.name+' '+x.desc).replace(/\s+/g,' ')].filter(Boolean).join(' · ')));b.onclick=function(){tries=0;chain=false;start(x);};list.appendChild(b);
  }
  function mine(x){return !only||x.provider===only;}order.filter(mine).forEach(function(x){row(x,false);});out=out.filter(mine);if(out.length){list.appendChild(make('h3','','Left out'));out.forEach(function(x){row(x,true);});}
  if(r&&r.finished){var again=stop(make('button','s-row small'),'again');again.appendChild(make('strong','','Look again'));again.onclick=function(){if(ui)return;stops=[];look();};if(!ui)list.appendChild(again);else stops.pop();}
@@ -168,6 +168,11 @@ function lighter(){
  if(!active||!ctx||active.test)return null;var m=mins(),r=core.mbps(active,m);
  return ranked().filter(function(x){var y=core.mbps(x,m);return x.url!==active.url&&(r?y>0&&y<r*0.7:y>0&&y<10||x.quality&&x.quality<active.quality);})[0]||null;
 }
+/** The picture is scrambled. The TV reports nothing wrong, so you say: that kind of video is avoided from now on, and another plays from here. */
+function scrambled(){
+ var k=core.kind(active);if(k)core.broken(k);failed[active.url]=true;why[active.url]='the picture broke up';var x=ranked()[0];
+ if(!x){note('there isn\'t another copy to try');return;}start(x);note('another copy, from where you were');
+}
 function lighten(){var r=core.mbps(active,mins());if(r)core.ceiling(r*0.8);var x=lighter();if(!x)return false;start(x);note('a lighter copy, from where you were');return true;}
 function skipNow(){var s=ui.skip;if(!s)return;ui.shut[s.start]=true;ui.skip=null;ui.skipAt=0;ui.undo=video.currentTime;ui.undoUntil=Date.now()+12000;jump(s.end);draw();}
 function hasNext(){return !!(ctx&&ctx.next&&(nextFn||ctx.demo)&&active&&!active.test&&!(ctx.nextReleased&&ctx.nextReleased>today()));}
@@ -246,7 +251,7 @@ function openPanel(){ui.panel=true;ui.visible=false;ui.at=-1;drawPanel();draw();
 function closePanel(){if(!ui||!ui.panel)return;ui.panel=false;el('pPanel').hidden=true;draw();}
 function panelRows(){
  var out=[],i;function head(t){out.push({head:t});}function pick(t,on,act){out.push({text:t,on:on,act:act});}function stepper(t,v,dec,inc){out.push({text:t,value:v,dec:dec,inc:inc});}
- if(ctx&&!active.test){head('This '+(ctx.type==='series'?'episode':'film'));if(hasNext())pick('Next episode ›',null,goNext);if(lighter())pick('Play a lighter copy from here ›',null,function(){closePanel();lighten();});pick('Choose another stream ›',null,function(){closePanel();save(false);video.pause();mode='streams';drawer.className='s-screen over';drawer.hidden=false;el('finding').hidden=true;el('streamDrawer').hidden=false;stops=[];drawStreams('');});}else head('Playing');
+ if(ctx&&!active.test){head('This '+(ctx.type==='series'?'episode':'film'));if(hasNext())pick('Next episode ›',null,goNext);if(ranked().some(function(x){return x.url!==active.url;}))pick('Picture broken up? Play another copy ›',null,function(){closePanel();scrambled();});if(lighter())pick('Play a lighter copy from here ›',null,function(){closePanel();lighten();});pick('Choose another stream ›',null,function(){closePanel();save(false);video.pause();mode='streams';drawer.className='s-screen over';drawer.hidden=false;el('finding').hidden=true;el('streamDrawer').hidden=false;stops=[];drawStreams('');});}else head('Playing');
  pick('Start from the beginning',null,function(){goTo(0);});
  if(real()){head('Moments');pick('save this moment ('+clock(video.currentTime)+')',null,addMoment);var m=moments();m.forEach(function(x){var d=x.day.split('-');pick(clock(x.at)+(x.day?'  ·  saved '+Number(d[2])+' '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][Number(d[1])-1]:''),null,function(){goTo(x.at);});});if(m.length)pick('clear these moments',null,clearMoments);}
  if(ui.places.length){head('Places you\'ve been');ui.places.forEach(function(p){var a=Math.floor((Date.now()-p.when)/60000);pick(clock(p.at)+'  ·  '+(a<1?'just now':a+' min ago'),null,function(){goTo(p.at);});});}

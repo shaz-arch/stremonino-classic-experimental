@@ -2,7 +2,7 @@
 'use strict';
 // You, as Modern shows it on a stick: its sections down the left, the lit one's settings on the right.
 var kit=window.StremoninoKit,el=kit.el,make=kit.make,core=window.StremoninoCore,media=window.StremoninoMedia,account=window.StremoninoAccount,carry=window.StremoninoCarry,queue=window.StremoninoQueue,cat=window.StremoninoCatalogue,personal=window.StremoninoPersonal,ask=window.StremoninoAsk.ask;
-var VERSION='Stremonino Web 4.1',LAB='https://stremonino-vidaa-lab.foxyhamster32.chatgpt.site/media/',TEST={id:'tt0111161',name:'The Shawshank Redemption'};
+var VERSION='Stremonino Web 4.2',LAB='https://stremonino-vidaa-lab.foxyhamster32.chatgpt.site/media/',TEST={id:'tt0111161',name:'The Shawshank Redemption'};
 var home=el('youHome'),tabsBox=el('youTabs'),pane=el('youPane'),on=false,tab='Logins',inside=false,at=0,tabs=[],stops=[],spots=Object.create(null),status='',pairing=null,sure='',health=null,round=0,timer=null;
 function app(){return window.StremoninoApp;}
 function ui(){return window.StremoninoTitle;}
@@ -71,6 +71,7 @@ function drawWatching(){
  line('Sound',a==='Auto'?'the video\'s own':a,function(){pickFrom('Sound','Chosen when a video has more than one language and the TV\'s browser lets it be changed.',languages([['Auto','The video\'s own']]),a,function(v){media.set('audio',v);});},{more:true});
  toggle('Autoplay next episode',core.get('binge')==='Auto',function(){core.set('binge',core.get('binge')==='Auto'?'Off':'Auto');draw();});
  toggle('Skip intros and recaps',core.get('intros')==='On',function(){core.set('intros',core.get('intros')==='On'?'Off':'On');draw();});
+ if(core.broken().length)choice('Video this TV scrambles','avoiding '+core.brokenNames()+' · OK to try it again',function(){core.broken('');draw();});
  choice('Picture',{Fit:'fit the screen',Fill:'fill the screen',Stretch:'stretch'}[core.get('fit')],function(){core.cycle('fit');draw();});
  toggle('Carry on from any device',carry.on(),function(){carry.set(!carry.on());draw();});
  if(ok){head('For all your devices');toggle('Follow shows I start',set.autoFollow,function(){shared('autoFollow',!set.autoFollow);});toggle('Show watched films',!set.hideWatched,function(){shared('hideWatched',!set.hideWatched);});}

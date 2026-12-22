@@ -64,4 +64,11 @@ assert.equal(c.rank([S(2160,19),S(1080,7)],null,180)[0].url,'1080-7');
 // A dead stop: the same copy is opened again at the same place, and again an hour on.
 p.open(long,null,null,true);playing(900,10800);run(20);const at=v.currentTime,src=v.src;v.load=()=>{v.loads=(v.loads||0)+1;};let n=v.loads||0;wait(26000);assert.equal(v.loads,n+1);assert.equal(v.src,src);v.currentTime=0;v.fire('loadedmetadata');assert(Math.abs(v.currentTime-at)<2);
 playing(v.currentTime,10800);run(80);wait(26000);assert.equal(v.loads,n+2);assert.equal(v.src,src);leave();m.resolve=keep;}
+// Dolby Vision gives way to a plain copy, even one played before; a scrambled picture is said once and that kind is avoided.
+{const F=(n,q,gb)=>({url:n,name:q+'p '+n,desc:gb+' GB',quality:q,provider:'x',group:n}),dv=F('DV HDR HEVC BluRay',1080,7.5),hdr=F('HDR HEVC',1080,7),hevc=F('x265',1080,5),avc=F('H.264 WEB-DL',1080,6),sd=F('x264',720,3),all=[dv,hdr,hevc,avc,sd];
+c.ceiling(60);assert.deepEqual(all.map(c.kind),['dv','ten','hevc','','']);assert.equal(c.rank(all,null,128)[0].url,avc.url);assert.equal(c.rank([dv,avc],{provider:'x',group:dv.group,quality:1080},128)[0].url,avc.url);assert.equal(c.rank([dv,sd],null,128)[0].url,sd.url);
+m.clear();const keep=m.resolve;m.resolve=(ctx,done)=>{done({streams:[dv,hdr],subtitles:[],errors:[],matched:1,unsupported:0,count:1});return ()=>{};};
+const f2={...film,id:'tt777',metaId:'tt777',minutes:128};p.open(f2,null,null,true);assert.equal(v.src,hdr.url);playing(166,7675);press(40);press(40);const row=el('pPanel').children.find(x=>x.children&&x.children.some(y=>/broken up/.test(y.textContent)));assert(row);row.onclick();
+assert.equal(v.src,dv.url);assert.deepEqual([...c.broken()],['ten']);v.currentTime=0;v.fire('loadedmetadata');assert(Math.abs(v.currentTime-166)<2);leave();
+assert(c.breaks(dv)&&c.breaks(hdr)&&!c.breaks(hevc)&&!c.breaks(avc));assert.equal(c.brokenNames(),'HDR and 10-bit');c.broken('');assert(!c.breaks(dv));m.resolve=keep;}
 console.log('keeping up: ok');
