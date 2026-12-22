@@ -19,6 +19,17 @@ jobs:
           distribution: temurin
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v4
+      # One key for every test build, so each installs over the last. It's kept in this repo's Actions cache, never in
+      # the code; GitHub drops a cache unused for 7 days, and then the next build needs a fresh install once.
+      - name: Test signing key
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: experimental-test-key-v1
+      - name: Make the key if there isn't one
+        run: |
+          mkdir -p ~/.android
+          test -s ~/.android/debug.keystore || keytool -genkeypair -keystore ~/.android/debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10950 -storetype JKS -dname "CN=Stremonino Experimental"
       - name: Check Android 5 API compatibility and build signed debug APK
         run: |
           chmod +x gradlew

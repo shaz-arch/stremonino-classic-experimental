@@ -1,16 +1,132 @@
 package app.stremiolite
 
 import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import org.json.JSONArray
 
-/** Production updater deliberately disabled: install experimental builds manually. */
+/**
+ * Checks GitHub for a newer test build (at most every 30 minutes), and installs it on request.
+ * Only this project's own releases: never the normal app's.
+ */
 object Updates {
-    val available: Int? get() = null
+    private const val REPO = "shaz-arch/stremonino-classic-experimental"
+    private const val RELEASES = "https://api.github.com/repos/$REPO/releases?per_page=15"
+    private const val TAG = "experimental-build-"
+    private fun apk(build: Int) = "https://github.com/$REPO/releases/download/$TAG$build/stremonino-classic-experimental.apk"
+
+    /** The newest test build that has its app attached, or null (blocking). */
+    private fun newest(): Int? {
+        val all = JSONArray(Net.get(RELEASES))
+        return (0 until all.length()).mapNotNull { i ->
+            val o = all.optJSONObject(i) ?: return@mapNotNull null
+            o.optString("tag_name").takeIf { it.startsWith(TAG) && (o.optJSONArray("assets")?.length() ?: 0) > 0 }?.removePrefix(TAG)?.toIntOrNull()
+        }.maxOrNull()
+    }
+
+    /** The newer build number, once one has been found. */
+    var available: Int? = null
+        private set
+    private var lastCheck = 0L
+    private const val EVERY_MS = 30 * 60_000L
+
+    /** From Settings: check now and say what was found. */
     fun checkNow(app: MainActivity, done: () -> Unit) {
-        app.toast("Experimental builds are updated manually from GitHub.")
+        app.toast("Checking for updates…")
+        Net.async({ newest() }) { r ->
+            val n = r.getOrNull()
+            when {
+                n == null -> app.toast("Couldn't check: ${r.exceptionOrNull()?.let { Net.describe(it) } ?: "no answer"}")
+                n > BuildConfig.VERSION_CODE -> { available = n; done() }
+                else -> app.toast("You're on the latest build (${BuildConfig.VERSION_CODE}).")
+            }
+        }
     }
-    fun check(done: () -> Unit) = Unit
+
+    /** Quietly checks if 30 minutes have passed since the last check; [done] runs only if a newer build exists. */
+    fun check(done: () -> Unit) {
+        val now = System.currentTimeMillis()
+        if (now - lastCheck < EVERY_MS) return
+        lastCheck = now
+        Net.async({ newest() }) { r ->
+            val n = r.getOrNull()
+            if (n != null && n > BuildConfig.VERSION_CODE) {
+                available = n
+                done()
+            }
+        }
+    }
+
+    const val ACTION_STATUS = "app.stremiolite.INSTALL_STATUS"
+    private var busy = false
+
+    /**
+     * Downloads the new build here and hands it to Android's own installer (PackageInstaller), so it
+     * installs in place: no browser, no Downloader. Newer Android (and Fire OS 7/8) first needs
+     * "Install unknown apps" allowed for Stremonino, once.
+     */
     fun install(app: MainActivity) {
-        app.toast("Experimental builds are updated manually from GitHub.")
+        if (Build.VERSION.SDK_INT >= 26 && !app.packageManager.canRequestPackageInstalls()) {
+            app.toast("Allow Stremonino to install apps (once), then choose Install again")
+            runCatching {
+                app.startActivity(Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + app.packageName)))
+            }.onFailure {
+                app.toast("Settings › Applications (or My Fire TV › Developer options) › Install unknown apps › Stremonino: On")
+            }
+            return
+        }
+        if (busy) { app.toast("Already downloading the update…"); return }
+        val build = available ?: return
+        busy = true
+        app.toast("Downloading the update…")
+        Net.async({
+            val pi = app.packageManager.packageInstaller
+            val params = android.content.pm.PackageInstaller.SessionParams(android.content.pm.PackageInstaller.SessionParams.MODE_FULL_INSTALL)
+            params.setAppPackageName(app.packageName)
+            val id = pi.createSession(params)
+            val session = pi.openSession(id)
+            try {
+                val c = java.net.URL(apk(build)).openConnection() as java.net.HttpURLConnection
+                c.connectTimeout = 15_000; c.readTimeout = 30_000; c.instanceFollowRedirects = true
+                c.setRequestProperty("User-Agent", Http.userAgent)
+                if (c.responseCode != 200) throw Http.HttpError(c.responseCode)
+                val len = c.getHeaderField("Content-Length")?.toLongOrNull() ?: -1L
+                c.inputStream.use { input ->
+                    session.openWrite("stremonino.apk", 0, len).use { out ->
+                        val buf = ByteArray(64 * 1024)
+                        while (true) { val n = input.read(buf); if (n < 0) break; out.write(buf, 0, n) }
+                        session.fsync(out)
+                    }
+                }
+                val back = Intent(app, MainActivity::class.java).setAction(ACTION_STATUS)
+                val flags = android.app.PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) 33554432 /* FLAG_MUTABLE */ else 0)
+                session.commit(android.app.PendingIntent.getActivity(app, id, back, flags).intentSender)
+            } catch (e: Exception) {
+                runCatching { session.abandon() }
+                throw e
+            } finally { session.close() }
+        }) { r ->
+            busy = false
+            r.onSuccess { app.toast("Installing…") }
+                .onFailure { e -> app.toast("Update download failed: ${Net.describe(e)}") }
+        }
     }
-    fun status(app: MainActivity, intent: Intent?): Boolean = false
+
+    /** Android's installer answering: ask you to confirm, or say how it went. */
+    fun status(app: MainActivity, intent: Intent?): Boolean {
+        if (intent?.action != ACTION_STATUS) return false
+        val st = intent.getIntExtra(android.content.pm.PackageInstaller.EXTRA_STATUS, Int.MIN_VALUE)
+        when (st) {
+            android.content.pm.PackageInstaller.STATUS_PENDING_USER_ACTION -> {
+                @Suppress("DEPRECATION")
+                (intent.extras?.get(Intent.EXTRA_INTENT) as? Intent)?.let { runCatching { app.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+            }
+            android.content.pm.PackageInstaller.STATUS_SUCCESS -> app.toast("Updated")
+            android.content.pm.PackageInstaller.STATUS_FAILURE_CONFLICT, android.content.pm.PackageInstaller.STATUS_FAILURE_INCOMPATIBLE ->
+                app.toast("This build is signed differently: uninstall Stremonino Experimental, then install it with Downloader")
+            android.content.pm.PackageInstaller.STATUS_FAILURE_ABORTED -> app.toast("Update cancelled")
+            else -> app.toast("The update didn't install" + (intent.getStringExtra(android.content.pm.PackageInstaller.EXTRA_STATUS_MESSAGE)?.let { ": $it" } ?: ""))
+        }
+        return true
+    }
 }
