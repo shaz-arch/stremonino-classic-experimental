@@ -128,6 +128,7 @@ class MainActivity : Activity() {
         if (requestCode == Voice.REQUEST) { Voice.heard(data)?.let { Search.spoken(this, it) }; return }
         if (requestCode != Player.REQUEST_PLAY) return
         playerOpen = false
+        Player.nextSoon = null
         val (watch, launched) = History.takePending(this)
         KidsGuard.disarm()
         if (launched > 0) KidsGuard.addTime(this, System.currentTimeMillis() - launched)
@@ -161,14 +162,21 @@ class MainActivity : Activity() {
         onPlayerFailed = null
         if (failed) {
             // Don't overwrite the saved position; let Play best try its next choice.
-            if (internal) toast("Internal playback failed. VLC remains available in Settings.")
+            // It broke part-way in our own player: keep the place, so the next stream carries on from there.
+            if (internal && watch != null && extras?.getBoolean("own_started") == true && (position ?: 0) > 60_000) {
+                History.record(this, watch, position, duration, false)
+                failedAt = position ?: 0
+            }
+            if (internal) toast("That stream stopped playing")
             if (retry?.invoke() == true) return
         } else if (watch != null && (!internal || extras?.getBoolean("own_started") == true)) {
             History.record(this, watch, position, duration, completed)
             val finished = completed || History.isFinished(position ?: 0, duration ?: 0)
             // Where it got to, so it's clear what was saved (and whether it counted as watched).
             toast(if (finished) "Watched ✓" else "Stopped at " + History.clock(position ?: 0) + (duration?.let { " of " + History.clock(it) } ?: ""))
-            if (finished && watch.nextVideoId != null && Settings.autoNext(this) && !Sleep.stopsNext()) {
+            val next = extras?.getString("own_next")
+            if (next == "now" && watch.nextVideoId != null) { Binge.now(this, watch); return }
+            if (finished && next != "no" && watch.nextVideoId != null && Settings.autoNext(this) && !Sleep.stopsNext()) {
                 push(Binge.upNext(this, watch))
                 return
             }
@@ -176,6 +184,9 @@ class MainActivity : Activity() {
         refreshTop()
         stack.lastOrNull()?.onShow?.invoke()
     }
+
+    /** Where our own player got to when a stream broke part-way (ms), for the next one to start from; 0 = none. */
+    var failedAt = 0L
 
     /** Set by Play best before starting the player; returns true if it is trying another stream. */
     var onPlayerFailed: (() -> Boolean)? = null
