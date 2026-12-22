@@ -13,6 +13,9 @@ cats=[]
 for n,r in enumerate(R):
     cid="r%d"%n; cats.append({"type":"movie","id":cid,"name":r}); q=list(range(80)); random.shuffle(q); json.dump({"metas":[m(i) for i in q[:60]]},open("media/catalog/movie/%s.json"%cid,"w"))
 cats+= [{"type":"movie","id":"i%d"%n,"name":"Genres: "+g} for n,g in enumerate(["Comedy","Drama"])]
+cats+=[{"type":"movie","id":"f%d"%n,"name":f+": "+g} for n,(f,g) in enumerate([(f,g) for f in ["Streaming","Directors","Studios","Themes","Charts","World","Runtime","Releases","Pakistani"] for g in ["One","Two","Three","Four","Five"]])] #folders
+for n in range(45): json.dump({"metas":[m((i*7+n)%80) for i in range(40)]},open("media/catalog/movie/f%d.json"%n,"w"))
+cats+=[{"type":"movie","id":"find","name":"Search films","extra":[{"name":"search","isRequired":True}]}]
 for n in range(2): json.dump({"metas":[m(i) for i in range(20)]},open("media/catalog/movie/i%d.json"%n,"w"))
 for i in range(80): json.dump({"meta":m(i)},open("media/meta/movie/tt80%05d.json"%i,"w"))
 man={"id":"test.rows","version":"1.0.0","name":"Test rows","resources":["catalog","meta"],"types":["movie","series"],"catalogs":cats}
@@ -44,3 +47,6 @@ st={"streams":[{"name":"Test 1080p","title":"A.Film.2025.1080p.WEB-DL.H264.Engli
 for i in (1,2,9,20,21): json.dump(st,open("media/stream/movie/tt80%05d.json"%i,"w"))
 man["resources"].append("stream"); man["idPrefixes"]=["tt"]
 json.dump(man,open("media/manifest.json","w")); json.dump({"addons":[{"transportUrl":"http://10.0.2.2:8000/manifest.json","transportName":"http","manifest":man}]},open("media/addons.json","w"))
+
+os.makedirs("media/catalog/movie/find",exist_ok=True)
+json.dump({"metas":[m(i) for i in range(80) if "House" in names[i]]},open("media/catalog/movie/find/search=House.json","w")) 
