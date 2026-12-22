@@ -183,6 +183,8 @@ class PosterHome(app: MainActivity, private val open: (Part) -> Unit) : Board(ap
         if (dated.isNotEmpty() || !b.empty) fresh += line("CALENDAR", "Calendar", Kind.CALENDAR, emptyList())
         b.below.forEach { fresh += shelf(it) }
         fun door(name: String, about: String, to: () -> Screen) = Tile("", name, about, "", "", basket = null) { app.push(to()) }
+        // A new build first of all, as Classic's Home has it.
+        Updates.available?.let { n -> fresh.add(0, line("UPDATE", "Update", Kind.POSTERS, listOf(Tile("", "Install build $n", "A newer build is ready", "Press OK to install it from here.", "", basket = null) { Updates.install(app) }))) }
         fresh += line("DOORS", "Everything else", Kind.POSTERS, listOf(
             door("Favourites", "Films and shows you've kept") { Home.libraryScreen(app) }, door("Watched", "What you've finished") { Home.watchedScreen(app) },
             door("Coming up", "The next 30 days as a list") { NewEpisodes.calendar(app) }, door("Log", "What's been found for you") { AlertsList.screen(app) },
