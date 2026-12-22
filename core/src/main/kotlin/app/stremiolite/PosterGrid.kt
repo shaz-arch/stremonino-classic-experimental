@@ -90,6 +90,9 @@ class Smoothness {
 
     fun pressed(nowMs: Long) { if (pressedAt == 0L) pressedAt = nowMs }
 
+    /** Another screen came between: what's half counted doesn't count. */
+    fun pause() { last = 0; pressedAt = 0 }
+
     /** Call as each frame is drawn; [moving]: more are coming, so the gap to the next one counts. */
     fun drawn(nowMs: Long, moving: Boolean) {
         if (pressedAt > 0) {
