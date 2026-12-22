@@ -7,9 +7,8 @@ import android.graphics.Typeface
 import android.view.KeyEvent
 
 /**
- * Modern's menu and Browse, for a stick too old for Modern: the whole screen is one view that draws
- * itself, with nothing on it but text and pictures already at their size. No blur, no fades, no artwork.
- * Everything it opens is Classic's own screen.
+ * Modern's menu, Basket and Browse, for a stick too old for Modern: the whole screen is one view that
+ * draws itself, with nothing on it but text and pictures already at their size. No blur, no fades.
  */
 @SuppressLint("ViewConstructor")
 class PosterHome(app: MainActivity, private val open: (Part) -> Unit) : Board(app) {
@@ -21,10 +20,17 @@ class PosterHome(app: MainActivity, private val open: (Part) -> Unit) : Board(ap
         val id: String, val name: String, val facts: String, val about: String, val poster: String,
         /** Continue watching: "S02E04 · 25 min left" and how far (0 to 1). */
         val note: String = "", val part: Float = 0f,
-        val basket: (() -> Unit)?, val go: () -> Unit,
+        val basket: (() -> Unit)?,
+        /** The words on the poster in amber. */
+        val loud: Boolean = false,
+        /** What a wide tile says above the name. */
+        val label: String = "",
+        val go: () -> Unit,
     ) { var nameLines: List<String>? = null }
 
-    private class Line(val key: String, val name: String, val entry: Folders.Entry?) {
+    private enum class Kind { POSTERS, WIDE, CALENDAR }
+
+    private class Line(val key: String, val name: String, val entry: Folders.Entry?, val kind: Kind = Kind.POSTERS) {
         var tiles: List<Tile> = emptyList()
         var state = 0            // 0 not asked, 1 loading, 2 here, 3 failed
         var failedAt = 0L
@@ -101,17 +107,46 @@ class PosterHome(app: MainActivity, private val open: (Part) -> Unit) : Board(ap
     private val headInk = ink(23f, THEME.text, space)
     private val nameInk = ink(16f, THEME.dim, space)
     private val menuInk = ink(20f, THEME.text, space)
-    private val grid = PosterGrid(7)
-    private var lines: List<Line> = emptyList()
-    private var y = -1f
+
+    /** One part of the menu that's drawn here, with its own rows and its own place in them. */
+    private inner class Page {
+        var lines: List<Line> = emptyList()
+        val grid = PosterGrid(7).also { g -> g.acrossOf = { r -> if (lines.getOrNull(r)?.kind == Kind.WIDE) 2 else 7 } }
+        var y = -1f
+        fun put(fresh: List<Line>) {
+            val on = lines.getOrNull(grid.row)?.key
+            val same = fresh.map { it.key } == lines.map { it.key }
+            lines = fresh
+            sizes()
+            // The rows have changed places: stay on the one you were on, if it's still here.
+            if (!same) { val was = grid.row; grid.reset(); val i = fresh.indexOfFirst { it.key == on }.let { if (it < 0) minOf(was, fresh.size - 1) else it }; if (i > 0) repeat(i) { grid.down() }; y = -1f; fresh.forEach { it.x = -1f } }
+        }
+        fun sizes() { grid.sizes = lines.map { if (it.kind == Kind.CALENDAR) 1 else it.tiles.size } }
+    }
+
+    private val basketPage = Page()
+    private val browse = Page()
+    private var part = Part.BASKET
+    private var settled = false      // the part has been chosen (by you, or by what there is to show)
+    private val page get() = if (part == Part.BASKET) basketPage else browse
+    private val grid get() = page.grid
+    private val lines get() = page.lines
+    private val calendar = CalendarGrid()
+    private var dated: Map<String, List<BasketShelves.Item>> = emptyMap()
+
+    private val bw = (400 * u).toInt()
+    private fun tall(l: Line) = if (l.kind == Kind.CALENDAR) 400 * u else pitch
+    private fun wideOf(l: Line) = if (l.kind == Kind.WIDE) bw else pw
+    private fun stepOf(l: Line) = wideOf(l) + 16 * u
     private var menuAt = -1          // -1: among the posters
-    private var movedAt = 0L
     val smooth = Smoothness()
     private var marks: Map<String, String> = emptyMap()
     private var message = "Loading your rows…"
     private var messageAction: (() -> Unit)? = null
 
     val posters = Posters(app.applicationContext, pw, ph, THEME.background) { invalidate() }
+
+    private val wide = Posters(app.applicationContext, bw, ph, THEME.background, threads = 1, share = 24) { invalidate() }
 
     init { latest = java.lang.ref.WeakReference(this) }
 
@@ -122,17 +157,80 @@ class PosterHome(app: MainActivity, private val open: (Part) -> Unit) : Board(ap
         message = status
         messageAction = action
         marks = History.marks(app)
-        val old = lines.associateBy { it.key }
+        val old = browse.lines.associateBy { it.key }
         val watching = watching()
-        val on = lines.getOrNull(grid.row)?.key
         val fresh = ArrayList<Line>()
         if (watching.isNotEmpty()) fresh += (old["watching"] ?: Line("watching", "Continue watching", null)).also { it.tiles = watching; it.state = 2 }
         front.forEach { e -> val k = Folders.rowKey(e.addon, e.catalog); fresh += old[k]?.takeIf { it.name == e.name && it.entry?.addon === e.addon } ?: Line(k, e.name, e) }
-        val same = fresh.map { it.key } == lines.map { it.key }
-        lines = fresh
-        grid.sizes = fresh.map { it.tiles.size }
-        // The rows have changed places: stay on the one you were on, if it's still here.
-        if (!same) { grid.reset(); val i = fresh.indexOfFirst { it.key == on }; if (i > 0) repeat(i) { grid.down() }; y = -1f; fresh.forEach { it.x = -1f } }
+        browse.put(fresh)
+        if (part == Part.BASKET || !settled) fillBasket()
+        settle()
+    }
+
+    /** The Basket again, from your lists as they are now. */
+    private fun fillBasket() {
+        CheckOutList.start(app)
+        val b = BasketShelves.read(app)
+        dated = b.dated
+        calendar.fill(dated.keys)
+        val old = basketPage.lines.associateBy { it.key }
+        fun line(key: String, name: String, kind: Kind, tiles: List<Tile>) = (old[key]?.takeIf { it.name == name } ?: Line(key, name, null, kind)).also { it.tiles = tiles; it.state = 2 }
+        fun shelf(s: BasketShelves.Shelf) = line(s.key, s.name, Kind.POSTERS, s.items.take(MOST).map { tile(it) } +
+            listOfNotNull(s.all?.let { all -> Tile("", "See all", s.name, "Opens the whole list, with its own choices.", "", basket = null) { app.push(all()) } }))
+        val fresh = ArrayList<Line>()
+        if (b.billboard.isNotEmpty()) fresh += line("BILLBOARD", "On the billboard", Kind.WIDE, b.billboard.map { (label, i) -> tile(i, label) })
+        b.above.forEach { fresh += shelf(it) }
+        if (dated.isNotEmpty() || !b.empty) fresh += line("CALENDAR", "Calendar", Kind.CALENDAR, emptyList())
+        b.below.forEach { fresh += shelf(it) }
+        fun door(name: String, about: String, to: () -> Screen) = Tile("", name, about, "", "", basket = null) { app.push(to()) }
+        fresh += line("DOORS", "Everything else", Kind.POSTERS, listOf(
+            door("Favourites", "Films and shows you've kept") { Home.libraryScreen(app) }, door("Watched", "What you've finished") { Home.watchedScreen(app) },
+            door("Coming up", "The next 30 days as a list") { NewEpisodes.calendar(app) }, door("Log", "What's been found for you") { AlertsList.screen(app) },
+            Tile("", "As a list", "The whole Basket in Classic's plain text", "", "", basket = null) { open(Part.BASKET) },
+        ))
+        basketPage.put(fresh)
+        // Nothing in the Basket yet: start on Browse instead.
+        if (!settled) { settled = true; if (b.empty) part = Part.BROWSE }
+        if (!dates) {
+            dates = true
+            val missing = NewEpisodes.followedNow(app).any { (id, _) -> NewEpisodes.shows().none { it.id == id } }
+            NewEpisodes.load(app, force = missing) { later() }
+            FollowedShows.refreshFilms { later() }
+        }
+    }
+    private var dates = false
+    private var queued = false
+    /** Several things often arrive together: the Basket is put together once, a moment later. */
+    private fun later() {
+        if (queued) return
+        queued = true
+        postDelayed({ queued = false; if (part == Part.BASKET && isShown && !panelOpen) { fillBasket(); settle() } }, 400)
+    }
+
+    private fun tile(i: BasketShelves.Item, label: String = ""): Tile {
+        fun page(play: Boolean) = Details.screenFor(app, i.id, i.type, i.name, i.year, autoPlay = play)?.let { app.push(it) } ?: app.toast("Your add-ons are still loading. Try again in a moment.")
+        val art = if (label.isEmpty()) posters.link(i.poster, i.id) else when {
+            i.background.isNotEmpty() -> wide.wide(i.background, "w780")
+            Regex("tt\\d+").matches(i.id) -> "https://images.metahub.space/background/medium/${i.id}/img"
+            else -> ""
+        }
+        return Tile(i.id, i.name, listOf(if (i.type == "movie") "Film" else "Show", i.year, i.line).filter { it.isNotBlank() }.joinToString("  ·  "), "", art, i.badge, i.part,
+            basket = { i.play?.invoke() ?: page(true) }, loud = i.loud, label = label) {
+            val e = i.choose
+            if (e == null || label.isNotEmpty()) page(false)
+            else openPanel(i.name, i.line, CheckOut.choices(e.type, e.id).map { c -> Choice(if (c == CheckOut.Choice.REMOVE) "Take out of Checkout" else c.label) { CheckOutList.decide(app, e, c) { later() } } } +
+                Choice("Open its page") { page(false) })
+        }
+    }
+
+    override fun refreshed() { if (part == Part.BASKET) { fillBasket(); settle() } else invalidate() }
+
+    /** To another part of the menu, drawn here. */
+    private fun turnTo(p: Part) {
+        settled = true
+        menuAt = -1
+        if (p != part) { part = p; if (p == Part.BASKET) fillBasket() }
+        if (lines.isEmpty()) menuAt = p.ordinal
         settle()
     }
 
@@ -198,13 +296,13 @@ class PosterHome(app: MainActivity, private val open: (Part) -> Unit) : Board(ap
                 Tile("", "See all", e.name, "Opens the whole row as a list.", "", basket = null) { app.push(Catalogs.screen(app, e.addon, e.catalog, e.name)) }
             l.state = 2
         }
-        grid.sizes = lines.map { it.tiles.size }
+        browse.sizes()
         settle()
     }
 
     /** Left alone for a moment: the next row not loaded yet, then the rows' first posters onto the disk. */
     private val ahead = Runnable {
-        if (!isShown || lines.any { it.state == 1 || it.refreshing }) return@Runnable
+        if (!isShown || part != Part.BROWSE || lines.any { it.state == 1 || it.refreshing }) return@Runnable
         val next = (lines.drop(grid.row) + lines.take(grid.row)).firstOrNull { it.state == 0 }
         if (next != null) load(next) else if (!warmed) { warmed = true; posters.later(lines.flatMap { l -> l.tiles.take(8).map { it.poster } }.distinct()) }
     }
@@ -219,19 +317,21 @@ class PosterHome(app: MainActivity, private val open: (Part) -> Unit) : Board(ap
     /** After a move or a change: asks for the rows and posters near the remote, and redraws. */
     private fun settle() {
         grid.near().forEach { load(lines[it]) }
-        posters.want(grid.wanted().mapNotNull { (r, c) -> lines[r].tiles.getOrNull(c)?.poster }.distinct())
+        val want = grid.wanted().mapNotNull { (r, c) -> lines[r].tiles.getOrNull(c)?.let { lines[r].kind to it.poster } }
+        posters.want(want.filter { it.first == Kind.POSTERS }.map { it.second }.distinct())
+        wide.want(want.filter { it.first == Kind.WIDE }.map { it.second }.distinct())
         removeCallbacks(ahead)
         postDelayed(ahead, 1_200)
         invalidate()
     }
 
     override fun shown() { smooth.pause(); warmed = false; sliding = slides(app); settle() }
-    override fun rest() = posters.rest()
-    override fun close() { removeCallbacks(ahead); posters.close() }
+    override fun rest() { posters.rest(); wide.rest() }
+    override fun close() { removeCallbacks(ahead); posters.close(); wide.close() }
 
     // ---- the remote ----------------------------------------------------------------------------
 
-    override fun back() { if (menuAt < 0) menuAt = Part.BROWSE.ordinal else app.back() }
+    override fun back() { if (menuAt < 0) menuAt = part.ordinal else app.back() }
 
     override fun press(code: Int, repeats: Int) {
         if (code != KeyEvent.KEYCODE_DPAD_CENTER && code != KeyEvent.KEYCODE_ENTER) smooth.pressed(System.currentTimeMillis())
@@ -245,18 +345,35 @@ class PosterHome(app: MainActivity, private val open: (Part) -> Unit) : Board(ap
             KeyEvent.KEYCODE_DPAD_RIGHT -> if (lines.isNotEmpty()) menuAt = -1
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> if (repeats == 0) {
                 val p = Part.values()[menuAt]
-                if (p == Part.BROWSE) { if (lines.isNotEmpty()) menuAt = -1 } else open(p)
+                if (p == Part.BROWSE || p == Part.BASKET) turnTo(p) else open(p)
             }
         }
     }
 
+    /** In the calendar: true when the key was for it. */
+    private fun calendarKey(k: Int, repeats: Int): Boolean = when (k) {
+        KeyEvent.KEYCODE_DPAD_UP -> calendar.week(-1)
+        KeyEvent.KEYCODE_DPAD_DOWN -> calendar.week(1)
+        KeyEvent.KEYCODE_DPAD_LEFT -> { if (!calendar.along(-1) && repeats == 0) menuAt = part.ordinal; true }
+        KeyEvent.KEYCODE_DPAD_RIGHT -> { calendar.along(1); true }
+        KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> {
+            val day = calendar.days.getOrNull(calendar.at)
+            val list = dated[day].orEmpty()
+            if (repeats == 0 && list.size == 1) tile(list[0]).go()
+            else if (repeats == 0 && day != null && list.isNotEmpty()) openPanel(Releases.dayName(day), "", list.map { i -> Choice(i.name + " · " + i.line.substringBefore(" · ")) { tile(i).go() } })
+            true
+        }
+        else -> true
+    }
+
     private fun gridKey(k: Int, repeats: Int) {
+        if (lines.getOrNull(grid.row)?.kind == Kind.CALENDAR && calendarKey(k, repeats)) return
         val tile = lines.getOrNull(grid.row)?.tiles?.getOrNull(grid.column())
         val moved = when (k) {
             KeyEvent.KEYCODE_DPAD_UP -> grid.up()
             KeyEvent.KEYCODE_DPAD_DOWN -> grid.down()
             KeyEvent.KEYCODE_DPAD_RIGHT -> grid.along(1)
-            KeyEvent.KEYCODE_DPAD_LEFT -> grid.along(-1).also { if (!it && repeats == 0) menuAt = Part.BROWSE.ordinal }
+            KeyEvent.KEYCODE_DPAD_LEFT -> grid.along(-1).also { if (!it && repeats == 0) menuAt = part.ordinal }
             KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> grid.along(6)
             KeyEvent.KEYCODE_MEDIA_REWIND -> grid.along(-6)
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> {
@@ -265,7 +382,8 @@ class PosterHome(app: MainActivity, private val open: (Part) -> Unit) : Board(ap
             }
             else -> { if (repeats == 0) tile?.basket?.invoke(); false }
         }
-        if (moved) { movedAt = System.currentTimeMillis(); settle() }
+        if (moved && lines.getOrNull(grid.row)?.kind == Kind.CALENDAR) calendar.enter(if (k == KeyEvent.KEYCODE_DPAD_UP) -1 else 1)
+        if (moved) settle()
     }
 
     // ---- drawing -------------------------------------------------------------------------------
@@ -280,14 +398,20 @@ class PosterHome(app: MainActivity, private val open: (Part) -> Unit) : Board(ap
         val now = frame()
         val wide = width.toFloat()
 
-        val wantY = grid.row * pitch
-        y = ease(y, wantY)
+        val wantY = topOf(grid.row)
+        page.y = ease(page.y, wantY)
+        val y = page.y
 
         c.save()
         c.clipRect(80 * u, top - 46 * u, wide, height.toFloat())
+        var down = 0f
         lines.forEachIndexed { r, l ->
-            val ly = top + r * pitch - y
-            if (ly > height || ly + ph + 60 * u < top - 46 * u) return@forEachIndexed
+            val ly = top + down - y
+            down += tall(l)
+            if (ly - 46 * u > height || ly + tall(l) - 46 * u < top - 46 * u) return@forEachIndexed
+            if (l.kind == Kind.CALENDAR) { drawCalendar(c, ly, r == grid.row && menuAt < 0); return@forEachIndexed }
+            val step = stepOf(l)
+            val pw = wideOf(l)
             val wantX = grid.first(r) * step
             l.x = ease(l.x, wantX)
             c.drawText(l.name, leftEdge, ly - 18 * u, headInk)
@@ -302,7 +426,7 @@ class PosterHome(app: MainActivity, private val open: (Part) -> Unit) : Board(ap
                 val x = leftEdge + n * step - l.x
                 if (x > wide) break
                 if (x + pw < 80 * u) continue
-                tileAt(c, l.tiles[n], x, ly)
+                if (l.kind == Kind.WIDE) wideAt(c, l.tiles[n], x, ly) else tileAt(c, l.tiles[n], x, ly)
             }
         }
         if (menuAt < 0) focusBox(c)
@@ -310,6 +434,7 @@ class PosterHome(app: MainActivity, private val open: (Part) -> Unit) : Board(ap
 
         heading(c, wide)
         menu(c)
+        drawPanel(c)
         smooth.drawn(now, moving)
         if (moving) postInvalidateOnAnimation()
     }
@@ -317,9 +442,9 @@ class PosterHome(app: MainActivity, private val open: (Part) -> Unit) : Board(ap
     private fun focusBox(c: Canvas) {
         val l = lines.getOrNull(grid.row) ?: return
         if (l.tiles.isEmpty()) return
-        val x = Math.round(leftEdge + grid.column() * step - l.x).toFloat()
-        val ly = Math.round(top + grid.row * pitch - y).toFloat()
-        ring(c, x, ly, pw.toFloat(), ph.toFloat(), 11 * u)
+        val x = Math.round(leftEdge + grid.column() * stepOf(l) - l.x).toFloat()
+        val ly = Math.round(top + topOf(grid.row) - page.y).toFloat()
+        ring(c, x, ly, wideOf(l).toFloat(), ph.toFloat(), 11 * u)
     }
 
     private fun tileAt(c: Canvas, t: Tile, fx: Float, fy: Float) {
@@ -336,11 +461,74 @@ class PosterHome(app: MainActivity, private val open: (Part) -> Unit) : Board(ap
             said.forEachIndexed { i, s -> c.drawText(s, x + (pw - nameInk.measureText(s)) / 2, ty + ph * 0.45f + i * 21 * u, nameInk) }
         }
         val badge = t.note.ifEmpty { Queue.word(marks[t.id]) }
-        if (badge.isNotEmpty()) badge(c, badge, x + 8 * u, ty + 8 * u, pw - 30 * u)
+        if (badge.isNotEmpty()) badge(c, badge, x + 8 * u, ty + 8 * u, pw - 30 * u, loud = t.loud)
         if (t.part > 0) bar(c, x, ty + ph, pw.toFloat(), t.part)
     }
 
+    /** How far down the page a row starts. */
+    private fun topOf(row: Int): Float { var y = 0f; for (i in 0 until minOf(row, lines.size)) y += tall(lines[i]); return y }
+
+    /** A billboard card: the artwork, with what it is and its name across the bottom. */
+    private fun wideAt(c: Canvas, t: Tile, fx: Float, fy: Float) {
+        val x = Math.round(fx).toFloat()
+        val ty = Math.round(fy).toFloat()
+        val b = wide.get(t.poster)
+        if (b != null) c.drawBitmap(b, x, ty, picture) else round(c, x, ty, bw.toFloat(), ph.toFloat(), 14 * u, RAISED)
+        fill.color = android.graphics.Color.argb(190, 14, 11, 7)
+        c.drawRect(x, ty + ph - 88 * u, x + bw, ty + ph, fill)
+        badge(c, t.label, x + 14 * u, ty + ph - 78 * u, bw - 40 * u, loud = true)
+        c.drawText(cut(t.name, headInk, bw - 28 * u), x + 14 * u, ty + ph - 22 * u, headInk)
+        if (t.part > 0) bar(c, x, ty + ph, bw.toFloat(), t.part)
+    }
+
+    private fun drawCalendar(c: Canvas, y: Float, on: Boolean) {
+        c.drawText("Calendar", leftEdge, y - 18 * u, headInk)
+        val wide = width - leftEdge - 48 * u
+        round(c, leftEdge, y, wide, 322 * u, 14 * u, RAISED)
+        val cw = 78 * u
+        val ch = 52 * u
+        val x0 = leftEdge + 22 * u
+        "MTWTFSS".forEachIndexed { i, d -> mono.color = THEME.dim; val s = d.toString(); c.drawText(s, x0 + i * cw + (cw - mono.measureText(s)) / 2, y + 30 * u, mono) }
+        calendar.days.forEachIndexed { i, day ->
+            val x = x0 + (i % 7) * cw
+            val ty = y + 44 * u + (i / 7) * ch
+            val busy = i in calendar.busy
+            if (busy) round(c, x + 5 * u, ty + 4 * u, cw - 10 * u, ch - 8 * u, 9 * u, TINT)
+            if (day == calendar.today) { stroke.color = THEME.title; stroke.strokeWidth = 2 * u; box.set(x + 5 * u, ty + 4 * u, x + cw - 5 * u, ty + ch - 4 * u); c.drawRoundRect(box, 9 * u, 9 * u, stroke) }
+            mono.color = if (busy) THEME.title else if (day < calendar.today) LINE else THEME.dim
+            val n = calendar.numbers[i].toString()
+            c.drawText(n, x + (cw - mono.measureText(n)) / 2, ty + ch / 2 + 6 * u, mono)
+            if (on && i == calendar.at) { stroke.color = THEME.text; stroke.strokeWidth = 4 * u; box.set(x + 3 * u, ty + 2 * u, x + cw - 3 * u, ty + ch - 2 * u); c.drawRoundRect(box, 11 * u, 11 * u, stroke) }
+        }
+        // The day you're on.
+        val rx = x0 + 7 * cw + 24 * u
+        fill.color = LINE
+        c.drawRect(rx - 14 * u, y + 24 * u, rx - 13 * u, y + 298 * u, fill)
+        val room = leftEdge + wide - rx - 16 * u
+        val day = calendar.days.getOrNull(calendar.at)
+        if (day == null) { c.drawText(cut(if (NewEpisodes.isLoading()) "Checking the shows you follow…" else "Nothing out in these five weeks.", aboutInk, room), rx, y + 46 * u, aboutInk); return }
+        val list = dated[day].orEmpty()
+        goldHead.let { c.drawText(cut((if (day < calendar.today) "Just out · " else "") + Releases.dayName(day), it, room), rx, y + 46 * u, it) }
+        list.take(5).forEachIndexed { i, t ->
+            val ty = y + (82 + i * 47) * u
+            nameInk.color = THEME.text
+            c.drawText(cut(t.name, nameInk, room), rx, ty, nameInk)
+            mono.color = THEME.dim
+            c.drawText(cut(t.line, mono, room), rx, ty + 20 * u, mono)
+        }
+        if (list.size > 5) c.drawText("and ${list.size - 5} more", rx + room - mono.measureText("and ${list.size - 5} more"), y + 46 * u, mono)
+    }
+    private val mono = ink(15f, THEME.dim, Typeface.MONOSPACE)
+    private val goldHead = ink(19f, THEME.title, space)
+
     private fun heading(c: Canvas, wide: Float) {
+        if (lines.getOrNull(grid.row)?.kind == Kind.CALENDAR) {
+            val day = calendar.days.getOrNull(calendar.at)
+            c.drawText(if (day == null) "Calendar" else Releases.dayName(day), leftEdge, 74 * u, big)
+            val n = dated[day].orEmpty().size
+            c.drawText(if (n == 0) "Shows you follow, and films you're waiting for" else if (n == 1) "1 out" else "$n out", leftEdge, 108 * u, factsInk)
+            return
+        }
         val t = lines.getOrNull(grid.row)?.tiles?.getOrNull(grid.column())
         val room = wide - leftEdge - 60 * u
         if (t == null) {
@@ -366,7 +554,7 @@ class PosterHome(app: MainActivity, private val open: (Part) -> Unit) : Board(ap
         if (inIt) { fill.color = LINE; c.drawRect(249 * u, 0f, 250 * u, height.toFloat(), fill) }
         Part.values().forEachIndexed { i, p ->
             val cy = (128 + i * 62) * u
-            val lit = if (inIt) i == menuAt else p == Part.BROWSE
+            val lit = if (inIt) i == menuAt else p == part
             if (lit) {
                 fill.color = THEME.title
                 box.set(12 * u, cy - 26 * u, (if (inIt) 238 else 68) * u, cy + 26 * u)
