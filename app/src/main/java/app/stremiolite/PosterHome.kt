@@ -58,7 +58,7 @@ class PosterHome(app: MainActivity, private val open: (Part) -> Unit) : Board(ap
             if (!on(app) || !app.backTo(h)) return false
             h.closePanel()
             h.turnTo(Part.SEARCH)
-            if (q != null) h.find(q)
+            if (q != null) h.find(q) else if (h.part == Part.SEARCH) h.toKeys()
             return true
         }
 
@@ -253,6 +253,9 @@ class PosterHome(app: MainActivity, private val open: (Part) -> Unit) : Board(ap
     }
 
     private fun type(s: String) { if (typed.length < 60) typed += if (typed.isEmpty() || typed.endsWith(" ")) s else s.lowercase() }
+
+    /** Back at the top of Search, on the letters. */
+    private fun toKeys() { finder.grid.place(1, 0); finder.want = 0f; settle() }
 
     private fun find(q: String) {
         val t = q.trim()
@@ -486,8 +489,8 @@ class PosterHome(app: MainActivity, private val open: (Part) -> Unit) : Board(ap
             menuAt >= 0 -> app.back()
             part == Part.INDEX && folder.isNotEmpty() -> goFolder(Layout.join(Layout.parts(folder).dropLast(1)))
             // From the results back up to the keys, with a clean start.
-            part == Part.SEARCH && run != null && grid.row >= board.size -> { finder.grid.place(1, 0); settle() }
-            part == Part.SEARCH && run != null -> { run?.stop(); run = null; typed = ""; fillSearch(); settle() }
+            part == Part.SEARCH && run != null && grid.row >= board.size -> toKeys()
+            part == Part.SEARCH && run != null -> { run?.stop(); run = null; typed = ""; fillSearch(); toKeys() }
             else -> menuAt = part.ordinal
         }
     }
