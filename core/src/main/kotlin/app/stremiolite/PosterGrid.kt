@@ -15,6 +15,9 @@ class PosterGrid(
     var sizes: List<Int> = emptyList()
         set(v) { field = v; row = row.coerceIn(0, (v.size - 1).coerceAtLeast(0)) }
 
+    /** How many fit across in a row of wider tiles. */
+    var acrossOf: (Int) -> Int = { across }
+
     var row = 0; private set
     private val columns = HashMap<Int, Int>()
     private val firsts = HashMap<Int, Int>()
@@ -27,8 +30,9 @@ class PosterGrid(
         val at = column(r)
         var f = firsts[r] ?: 0
         if (at < f) f = at
-        if (at > f + across - 1) f = at - across + 1
-        return f.coerceIn(0, (size - across).coerceAtLeast(0))
+        val fits = acrossOf(r)
+        if (at > f + fits - 1) f = at - fits + 1
+        return f.coerceIn(0, (size - fits).coerceAtLeast(0))
     }
 
     fun up(): Boolean = if (row > 0) { row--; true } else false
