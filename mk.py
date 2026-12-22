@@ -2,7 +2,7 @@
 import json,random
 from PIL import Image,ImageDraw,ImageFilter
 random.seed(4)
-W=["Paper","Glass","Harbour","Night","Winter","Copper","Quiet","Second","Orchard","Signal"];X=["Moon","House","Road","Letters","Game","Tide","Company","Garden"]
+ZZ=0;W=["Paper","Glass","Harbour","Night","Winter","Copper","Quiet","Second","Orchard","Signal"];X=["Moon","House","Road","Letters","Game","Tide","Company","Garden"]
 names=[a+" "+b for a in W for b in X]
 for i in range(80):
     im=Image.effect_noise((500,750),60).convert("RGB"); c=[random.randint(20,230) for _ in range(3)]
@@ -17,3 +17,17 @@ for n in range(2): json.dump({"metas":[m(i) for i in range(20)]},open("media/cat
 for i in range(80): json.dump({"meta":m(i)},open("media/meta/movie/tt80%05d.json"%i,"w"))
 man={"id":"test.rows","version":"1.0.0","name":"Test rows","resources":["catalog","meta"],"types":["movie","series"],"catalogs":cats}
 json.dump(man,open("media/manifest.json","w")); json.dump({"addons":[{"transportUrl":"http://10.0.2.2:8000/manifest.json","transportName":"http","manifest":man}]},open("media/addons.json","w"))
+
+import datetime
+bg=Image.effect_noise((780,439),50).convert("RGB"); bg=Image.blend(bg,Image.new("RGB",(780,439),(40,110,130)),.7); d=ImageDraw.Draw(bg); d.ellipse((430,60,700,330),fill=(90,190,190)); bg.save("media/p/bg.jpg",quality=85)
+for i in range(12):
+    im=Image.new("RGB",(300,169),tuple(random.randint(30,150) for _ in range(3))); d=ImageDraw.Draw(im); d.ellipse((150,30,260,140),fill=(200,190,140)); im.save("media/p/e%d.jpg"%i,quality=85)
+T=datetime.date.today(); vids=[]
+for s_ in (0,1,2,3):
+    for e in range(1,9):
+        day=T-datetime.timedelta(days=700-s_*230-e*7) if s_<3 else T+datetime.timedelta(days=(e-3)*7-2)
+        vids.append({"id":"tt9000001:%d:%d"%(s_,e),"title":["The Tide","Low Water","A Second Boat","Fog","The Letter","Night Shift","Homecoming","Lamplight"][e-1],"season":s_,"episode":e,"released":day.isoformat()+"T00:00:00.000Z","overview":"The crew find an old map in the wheelhouse, and an argument about where it leads turns into something bigger than any of them expected.","thumbnail":"http://10.0.2.2:8000/p/e%d.jpg"%((s_*3+e)%12)})
+import os; os.makedirs("media/meta/series",exist_ok=True)
+json.dump({"meta":{"id":"tt9000001","type":"series","name":"Harbour Lights","releaseInfo":"2024-","imdbRating":"8.1","runtime":"50 min","genres":["Drama","Mystery","Thriller"],"cast":["Ann Example","Bo Sample","Cy Person"],"director":["Dee Maker"],"description":"In a harbour town where the lighthouse has been dark for a year, four neighbours start noticing signals from an empty boat. A made-up show, used only to try the screen out with enough words to fill three lines of the page properly.","poster":"http://10.0.2.2:8000/p/7.jpg","background":"http://10.0.2.2:8000/p/bg.jpg","videos":vids}},open("media/meta/series/tt9000001.json","w"))
+for i in range(80):
+    f="media/meta/movie/tt80%05d.json"%i; o=json.load(open(f)); o["meta"]["background"]="http://10.0.2.2:8000/p/bg.jpg"; o["meta"]["cast"]=["Ann Example","Bo Sample"]; json.dump(o,open(f,"w"))
