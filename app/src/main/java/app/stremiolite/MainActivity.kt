@@ -527,6 +527,7 @@ class MainActivity : Activity() {
     // ---- remote keys --------------------------------------------------------
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.keyCode == KeyEvent.KEYCODE_F1) { if (event.action == KeyEvent.ACTION_UP) { PosterHome.set(this, !PosterHome.on(this)); applyLook(); resetTo(Home.screen(this)) }; return true }
         // A game screen takes the arrows, OK and Play/Pause itself (Back still goes back).
         stack.lastOrNull()?.onKey?.let { handler ->
             val name = when (event.keyCode) {
