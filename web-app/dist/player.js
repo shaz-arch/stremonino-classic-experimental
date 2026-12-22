@@ -91,11 +91,12 @@ function shift(by){
 el('ccMinus').onclick=function(){shift(-0.5);};el('ccPlus').onclick=function(){shift(0.5);};el('ccReset').onclick=function(){shift(0);};
 el('ccSize').onclick=function(){core.cycle('scale');theme();this.textContent='CC '+core.get('scale')+'%';};
 el('skipIntro').onclick=function(){seek(core.get('skip'));};
-var autoSync=false,playedHere=false;
+var SYNC='stremonino-web-autosync-v1'+(window.StremoninoSuffix||''),autoSync=false,playedHere=false;try{autoSync=localStorage.getItem(SYNC)==='1';}catch(e){}
+function keepSync(){try{if(autoSync)localStorage.setItem(SYNC,'1');else localStorage.removeItem(SYNC);}catch(e){}}
 function syncLabel(){el('autoSync').hidden=!account.state().connected;el('autoSync').textContent=autoSync?'Auto sync · On':'Auto sync · Off';}
 el('autoSync').onclick=function(){
- if(!autoSync&&this.textContent!=='Confirm auto sync'){this.textContent='Confirm auto sync';el('syncResult').textContent='Save progress and completed titles to this Stremio account on player exit and episode change for this session?';return;}
- autoSync=!autoSync;syncLabel();el('syncResult').textContent=autoSync?'Enabled until disconnect or reload.':'Automatic sync off.';
+ if(!autoSync&&this.textContent!=='Confirm auto sync'){this.textContent='Confirm auto sync';el('syncResult').textContent='Save progress and completed titles to this Stremio account when you leave the player or change episode?';return;}
+ autoSync=!autoSync;keepSync();syncLabel();el('syncResult').textContent=autoSync?'On: what you watch here shows on your phone and Fire Stick.':'Automatic sync off.';
 };
 function syncExit(){
  if(!autoSync||!playedHere||!ctx||ctx.demo||!active||active.test||!account.state().connected)return;
@@ -192,7 +193,7 @@ el('pairCancel').onclick=function(){account.cancelPair();clearPairUI();drawAccou
 el('accountForm').onsubmit=function(e){e.preventDefault();var email=el('accountEmail').value.trim(),password=el('accountPassword').value;if(!email||!password)return;el('accountPassword').value='';el('accountEmail').value='';el('accountLogin').disabled=true;el('accountStatus').textContent='Signing in and fetching installed add-ons…';account.login(email,password,accountResult);};
 el('rememberTV').onclick=function(){var on=!account.state().remembered;if(on&&this.textContent!=='Confirm remember TV'){this.textContent='Confirm remember TV';el('accountStatus').textContent='Only enable on a trusted TV. The session key will be saved for up to 7 days.';return;}var ok=account.remember(on);drawAccount();el('accountStatus').textContent=ok?(on?'TV remembered for 7 days.':'Remembered session removed.'):'Could not save the session.';};
 el('accountRefresh').onclick=function(){el('accountStatus').textContent='Refreshing installed add-ons…';el('accountRefresh').disabled=true;account.refresh(accountResult);};
-el('accountDisconnect').onclick=function(){autoSync=false;el('syncResult').textContent='';account.disconnect();providerItems=[];providerSubs=[];originalItems=[];filteredItems=[];previous=null;attempts=[];el('providerStreams').textContent='';drawSettings();el('accountStatus').textContent='Disconnected. Session cleared locally.';focus(el('accountEmail'));};
+el('accountDisconnect').onclick=function(){autoSync=false;keepSync();el('syncResult').textContent='';account.disconnect();providerItems=[];providerSubs=[];originalItems=[];filteredItems=[];previous=null;attempts=[];el('providerStreams').textContent='';drawSettings();el('accountStatus').textContent='Disconnected. Session cleared locally.';focus(el('accountEmail'));};
 el('providerForm').onsubmit=function(e){e.preventDefault();var token=++configGeneration;el('addProvider').disabled=true;el('configStatus').textContent='Connecting…';media.add(el('providerURL').value,function(err){if(token!==configGeneration||mode!=='settings')return;el('addProvider').disabled=false;el('configStatus').textContent=err||'Provider connected for this session.';if(!err){el('providerURL').value='';drawSettings();}});};
 ['quality','audio','caption'].forEach(function(k){el(k+'Pref').onclick=function(){media.cycle(k==='caption'?'captions':k);drawSettings();};});
 el('resetLayout').onclick=function(){if(this.textContent!=='Confirm reset layout'){this.textContent='Confirm reset layout';return;}if(window.StremoninoResetLayout)window.StremoninoResetLayout();this.textContent='Reset catalogue layout';el('historyStatus').textContent='Catalogue layout reset on this TV.';};

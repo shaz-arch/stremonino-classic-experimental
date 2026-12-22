@@ -1,7 +1,7 @@
 (function(){
 'use strict';
 // The Basket as Modern shows it on a stick: a billboard, then a shelf for each part of the journey,
-// the calendar, your lists, and the rest as icons. Read only: OK opens a title, nothing is changed.
+// the calendar, your lists, and the rest as icons. OK opens a title; in Checkout it asks where the title goes.
 var queue=window.StremoninoQueue,home=el('basketHome'),scroll=el('basketScroll'),SHOWS='stremonino-web-shows-v1'+(window.StremoninoSuffix||''),SVG='http://www.w3.org/2000/svg';
 var on=false,data=null,rows=[],at={row:'',item:0},spots=Object.create(null),folder=null,kind='',sort=0,limit=0,slide=0,held=false,turner=null,sign='',glide=null,loading=false,pulledAt=0,homeSpot=null,problem='';
 var LONG=40,SHELF=20;
@@ -27,21 +27,31 @@ function fetchPictures(root,from,to){var a=root.querySelectorAll('img[data-src]'
 function open(i,b){app().open({id:i.titleId,type:i.type==='movie'?'movie':'series',name:i.name,year:i.year||'',poster:poster(i)},b,i.video||null);}
 // ── Building ───────────────────────────────────────────────────────────
 function addRow(key,section,items,extra){var r={key:key,el:section,items:items,strip:null};if(extra)Object.keys(extra).forEach(function(k){r[k]=extra[k];});items.forEach(function(b,n){b.onfocus=function(){focused(r,n);};});rows.push(r);scroll.appendChild(section);return r;}
-function posterButton(i,n){
+/** Checkout: one press on a title says where it goes, by what its last check found. */
+function decide(i,b){
+ var t={id:i.titleId,type:i.type,name:i.name,year:i.year||''},ui=window.StremoninoTitle,a=[];
+ function go(op,on,said){return function(){ui.say('Saving…');window.StremoninoAccount.edit(op,t,on,function(err){ui.say(err||i.name+': '+said);if(on_())changed();});};}
+ if(i.plays||!i.known)a.push({label:'Next watch',main:i.plays,go:go('next',true,'in Next watch')});
+ if(!i.plays&&i.known)a.push({label:'Wait for a stream',main:true,go:go('stream',true,'waiting for a stream')});
+ a.push({label:'Open the title',main:!i.known,go:function(){open(i,b);}});a.push({label:'Take out of Checkout',go:go('checkout',false,'taken out')});
+ ui.panel(i.name,i.line,a,b);
+}
+function on_(){return on;}
+function posterButton(i,n,choose){
  var b=make('button','bp'),im=picture(poster(i),'bp-img');im.setAttribute('data-n',n);
  b.setAttribute('aria-label',i.name+(i.line?' · '+i.line:''));b.setAttribute('data-id',i.id);
  b.appendChild(make('span','bp-name',i.name));b.appendChild(im);
  if(i.badge)b.appendChild(make('span','bp-badge'+(i.loud?' loud':''),i.badge));
  if(data.pins[i.titleId]){var p=make('span','bp-pin');p.appendChild(icon('pin'));b.appendChild(p);}
  if(i.progress){var bar=make('span','bp-bar'),x=make('i');x.style.width=Math.round(i.progress*100)+'%';bar.appendChild(x);b.appendChild(bar);}
- b.onclick=function(){open(i,b);};return b;
+ b.onclick=function(){if(choose&&i.known!==undefined)decide(i,b);else open(i,b);};return b;
 }
 function shelf(key,name,glyph,items,label,go,hours){
  if(!items.length)return false;
  var s=make('section','bshelf'+(hours?' framed':''));if(label)s.appendChild(make('p','blabel',label));
  var head=make('div','bhead');head.appendChild(icon(glyph));head.appendChild(make('h2','',name));head.appendChild(make('span','bcount',items.length));if(hours)head.appendChild(make('span','bhours',hours));
  var line=make('span','bline');head.appendChild(line);s.appendChild(head);
- var strip=make('div','bstrip'),buttons=items.slice(0,SHELF).map(posterButton);
+ var strip=make('div','bstrip'),buttons=items.slice(0,SHELF).map(function(i,n){return posterButton(i,n,key==='CHECKOUT');});
  var all=make('button','bp bp-all','See all ›');all.onclick=function(){openFolder(go);};buttons.push(all);
  buttons.forEach(function(b){strip.appendChild(b);});s.appendChild(strip);
  addRow(key,s,buttons,{strip:strip,line:line,list:items});return true;
@@ -126,7 +136,7 @@ function listRow(i,key){
  var b=make('button','brow'),im=picture(poster(i),'brow-img'),t=make('span','brow-text');b.setAttribute('data-id',i.id);b.appendChild(im);
  t.appendChild(make('strong','',i.name+(i.year?' ('+i.year+')':'')));if(i.line)t.appendChild(make('span','',i.line));b.appendChild(t);
  b.appendChild(icon(i.type==='movie'?'film':'show'));if(data.pins[i.titleId]){var p=icon('pin');p.setAttribute('class','ico amber');b.appendChild(p);}
- b.onclick=function(){open(i,b);};addRow(key,b,[b],{near:true});return b;
+ b.onclick=function(){if(folder&&folder.key==='CHECKOUT')decide(i,b);else open(i,b);};addRow(key,b,[b],{near:true});return b;
 }
 function drawFolder(){
  var g=groupsOf(folder),total=0;var films=0;g.forEach(function(x){x[1].forEach(function(i){total++;if(i.type==='movie')films++;});});

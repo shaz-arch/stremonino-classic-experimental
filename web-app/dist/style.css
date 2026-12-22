@@ -477,3 +477,58 @@ body[data-theme="Rose"]{--amber:#ffabbb;--tint:#41212a;--raised:#2b1219;--ground
 .brow .ico{width:22px;height:22px;color:var(--dim);margin-left:12px}.brow .ico.amber{color:var(--amber)}
 .bempty{margin:30px 48px;font-size:19px;color:var(--dim)}
 .detail-actions button:not(.primary):not(.secondary){padding:10px 16px;border:1px solid var(--line);border-radius:10px;background:rgba(26,21,14,.85)}
+
+/* ── Web 3.1: Modern's title page, the side panel and the one short message ── */
+.t-page{position:fixed;top:0;right:0;bottom:0;left:0;overflow:hidden;background:var(--ground);z-index:5}
+.t-page p{margin:0}
+.t-scene,.t-scene img,.t-veil{position:absolute;top:0;right:0;width:100%;height:100%}
+.t-scene img{object-fit:cover;object-position:center 22%}
+.t-veil{background:linear-gradient(90deg,rgba(14,11,7,.96) 0%,rgba(14,11,7,.84) 42%,rgba(14,11,7,.3) 100%),linear-gradient(0deg,rgba(14,11,7,1) 0%,rgba(14,11,7,0) 45%)}
+.t-top{position:absolute;top:0;left:0;right:0;padding:34px 64px 0;transition:opacity .2s,transform .25s}
+.t-back{position:absolute;top:14px;right:40px;font-size:15px;color:var(--dim);padding:8px 14px}
+.t-head{display:flex;align-items:flex-end}
+.t-poster{flex:none;width:128px;height:192px;object-fit:cover;border-radius:12px;background:var(--raised);margin-right:24px}
+.t-copy{min-width:0;flex:1}
+.t-badge{display:inline-block;background:var(--amber);color:#1a1206;border-radius:5px;padding:4px 8px;font:700 13px/1.2 Consolas,"DejaVu Sans Mono",monospace}
+.t-page h1{font-size:45px;line-height:1.12;margin:9px 0 7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-bottom:3px}
+.t-facts{font-size:17px}.t-people{font-size:15px;color:var(--dim);margin-top:5px!important;min-height:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.t-story{font-size:18px;line-height:27px;height:81px;max-width:860px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;margin:17px 0 16px!important}
+.t-play{display:inline-flex;align-items:center;justify-content:center;min-width:360px;height:58px;padding:0 28px 0 20px;border-radius:14px;background:var(--amber);color:#1a1206;font-size:19px;font-weight:700}
+.t-play .ico{margin-right:10px;fill:currentColor}
+.t-play.quiet{background:var(--raised);color:var(--text);border-color:var(--line)}
+.t-stream{height:20px;font:14px/20px Consolas,"DejaVu Sans Mono",monospace;color:var(--dim);margin:9px 0 14px!important}
+.t-acts{display:flex}
+.t-act{width:84px;margin-right:16px;padding:0;text-align:center;font-size:14px;white-space:nowrap;border:0}
+.t-ring{display:flex;align-items:center;justify-content:center;width:58px;height:58px;margin:0 auto 7px;border:1px solid var(--line);border-radius:50%;background:var(--raised)}
+.ico.dots{stroke-width:3.4}
+.t-act.on .t-ring{background:var(--tint);border-color:var(--amber);color:var(--amber)}.t-act.nudge .t-ring{border:2px solid var(--amber);color:var(--amber)}
+.t-act:focus{outline:0!important}.t-act:focus .t-ring{outline:3px solid var(--text);outline-offset:3px;background:var(--amber);color:#1a1206}
+.t-sits{margin-top:11px!important;height:19px;font:14px/19px Consolas,"DejaVu Sans Mono",monospace;color:var(--amber);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.t-eps{position:absolute;left:0;right:0;top:0;height:100%;transform:translateY(588px);transition:transform .28s}
+.t-eps .e-head{height:0;opacity:0;overflow:hidden;padding:0 64px;transition:opacity .2s}
+.t-eps .e-label{margin:0 64px 8px;font-size:22px}
+.in-episodes .t-top{opacity:0;transform:translateY(-60px);pointer-events:none}
+.in-episodes .t-eps{transform:translateY(0)}
+.in-episodes .e-head{height:240px;opacity:1;padding-top:58px}
+.in-episodes .e-label{display:none}
+.e-head h2{font-size:33px;margin:0 0 7px}#eName{font-size:20px;font-weight:700;color:var(--amber);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#eStory{font-size:18px;line-height:27px;max-height:81px;max-width:900px;overflow:hidden;margin-top:10px}
+.e-seasons{display:none;overflow-x:auto;padding:6px 64px 8px;scrollbar-width:none;position:relative}.e-seasons::-webkit-scrollbar,.e-cards::-webkit-scrollbar{display:none}
+.in-episodes .e-seasons{display:flex}.e-seasons .bchip{flex:none}
+.e-cards{display:flex;overflow-x:auto;overflow-y:hidden;padding:10px 64px 16px;scrollbar-width:none;position:relative}
+.ep{flex:0 0 262px;margin-right:18px;padding:0;border:0;text-align:left;min-width:0}
+.ep-pic{display:block;position:relative;height:147px;border-radius:13px;overflow:hidden;background:var(--raised);margin-bottom:9px}
+.ep-pic img{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover}.ep-pic img[data-src]{visibility:hidden}
+.ep-n{position:absolute;top:50px;left:0;right:0;text-align:center;font:700 38px WebSpace,Arial,sans-serif;color:var(--dim)}
+.ep .bp-badge{left:auto;right:9px;top:9px;max-width:230px}
+.ep strong,.ep small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ep strong{font-size:17px}.ep small{font:13px/1.6 Consolas,"DejaVu Sans Mono",monospace;color:var(--dim)}
+.ep.later{color:var(--dim)}.ep.later img{opacity:.45}
+.ep:focus{outline:0!important}.ep:focus .ep-pic{box-shadow:inset 0 0 0 4px var(--text)}.ep:focus .ep-pic:after{content:"";position:absolute;top:0;right:0;bottom:0;left:0;border:4px solid var(--text);border-radius:13px}
+.side-panel{position:fixed;top:0;right:0;bottom:0;width:440px;z-index:30;padding:44px 34px;background:var(--raised);border-left:1px solid var(--line);overflow-y:auto;scrollbar-width:none;box-shadow:0 0 0 1300px rgba(0,0,0,.55)}
+.side-panel::-webkit-scrollbar{display:none}
+.side-panel h2{font-size:24px;line-height:1.25;margin:0 0 10px}.side-panel p{font-size:16px;line-height:1.5;color:var(--dim);margin:0 0 20px}
+.side-panel h3{font:14px Consolas,"DejaVu Sans Mono",monospace;color:var(--dim);margin:18px 0 9px}
+.side-panel button{display:block;width:100%;min-height:54px;margin:0 0 11px;padding:12px 18px;border:1px solid var(--line);border-radius:12px;background:var(--ground);font-size:18px;text-align:left}
+.side-panel button.on{color:var(--amber);border-color:var(--amber)}.side-panel button.main{font-weight:700;color:var(--amber)}
+.side-panel button:focus{background:var(--amber);color:#1a1206;outline:0!important}
+.toast{position:fixed;left:50%;bottom:34px;transform:translateX(-50%);z-index:40;max-width:900px;padding:14px 24px;border:1px solid var(--line);border-radius:14px;background:var(--raised);font-size:18px}

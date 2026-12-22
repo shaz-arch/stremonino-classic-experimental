@@ -7,7 +7,7 @@ function request(method,body,done){
  function end(err,result){if(finished)return;finished=true;done(err,result);}
  try{x.open('POST',API+method,true);x.timeout=18000;x.setRequestHeader('Content-Type','application/json');
  x.onload=function(){var d;try{if(x.responseText.length>16000000)return end('Response too large.');d=JSON.parse(x.responseText);}catch(e){return end('Invalid response from Stremio.');}
- if(x.status===401||x.status===403||d.error)return end(method==='login'?'Sign-in rejected by Stremio. Check the email/password.':'Stremio rejected the add-on request. Sign in again.');
+ if(x.status===401||x.status===403||d.error)return end(method==='login'?'Sign-in rejected by Stremio. Check the email/password.':'Stremio rejected the request. Try again, or sign in again.');
  if(x.status<200||x.status>=300||!Object.prototype.hasOwnProperty.call(d,'result'))return end('Stremio API error ('+x.status+').');
  end(null,d.result);};
  x.onerror=function(){end('Cannot reach Stremio from this browser (network/CORS).');};x.ontimeout=function(){end('Stremio did not respond. Please retry.');};x.send(JSON.stringify(body));}
@@ -87,6 +87,36 @@ function libraryChange(ctx,action,value,done){
  request('datastoreGet',{authKey:auth,collection:'libraryItem',ids:[ctx.metaId],all:false},function(err,items){if(token!==generation)return;if(err||!Array.isArray(items)||items.length>1||items.some(function(r){return !r||r._id!==ctx.metaId;}))return finish(err||'Unexpected account record. Nothing changed.');var change;try{change=window.StremoninoWatch.change(items[0]||null,ctx,action,value);}catch(e){return finish(e.message||'Cannot safely update this title.');}
  request('datastorePut',{authKey:auth,collection:'libraryItem',changes:[change]},function(error){if(token!==generation)return;if(error)return finish('Account update not confirmed. Refresh before retrying.');window.StremoninoCatalogue.updateRecord(change);finish(null,change);});});
 }
+/**
+ * One change to the Basket ([op], see changes.js): reads those records from the account as they are
+ * now, changes them, and sends them back. Changes go one at a time, in the order they were made.
+ */
+var edits=[],editing=false;
+function edit(op,title,value,done){
+ if(!key||!window.StremoninoQueue.ready())return done('Sign in, and let your Basket load, first.');
+ edits.push({op:op,title:title,value:value,done:done,token:generation,until:Date.now()+20000});nextEdit();
+}
+function nextEdit(){
+ if(editing||!edits.length)return;var e=edits[0],queue=window.StremoninoQueue,auth=key;
+ function end(err,recs){editing=false;edits.shift();e.done(err||null,recs);nextEdit();}
+ if(e.token!==generation||!key){end('Signed out before it was saved.');return;}
+ if(libraryBusy||pending){if(Date.now()>e.until){end('Your account is busy. Try again.');return;}editing=true;setTimeout(function(){editing=false;nextEdit();},200);return;}
+ editing=true;libraryBusy=true;var ids;
+ function finish(err,recs){if(e.token!==generation){editing=false;edits=[];e.done('Signed out before it was saved.');return;}libraryBusy=false;end(err,recs);}
+ try{ids=window.StremoninoChanges.ids(e.op,e.title,e.value);}catch(x){finish(x.message);return;}
+ request('datastoreGet',{authKey:auth,collection:'libraryItem',ids:ids,all:false},function(err,items){
+  if(e.token!==generation)return finish();if(err||!Array.isArray(items))return finish(err||'Unexpected answer from Stremio. Nothing was changed.');
+  var by=Object.create(null),out;
+  try{items.forEach(function(r){if(!r||ids.indexOf(r._id)<0)throw Error('Unexpected answer from Stremio. Nothing was changed.');by[r._id]=r;});
+  // The account had this list a moment ago: never start it again from nothing.
+  ids.forEach(function(id){if(!by[id]&&queue.known(id))throw Error('Your account didn\'t send that list. Nothing was changed.');});
+  out=window.StremoninoChanges.make(e.op,e.title,e.value,by,Date.now());}catch(x){return finish(x.message||'Nothing was changed.');}
+  if(!out.length){queue.absorb(items);return finish(null,items);}
+  request('datastorePut',{authKey:auth,collection:'libraryItem',changes:out},function(error){
+   if(e.token!==generation)return finish();if(error)return finish('Not saved: '+error);
+   queue.absorb(items);queue.absorb(out);out.forEach(function(r){if(r._id===e.title.id)window.StremoninoCatalogue.updateRecord(r);});finish(null,out);});
+ });
+}
 function refresh(done){if(!key)return done('Sign in first.');if(pending||pairing||libraryBusy)return done('Already connecting.');fetchAddons(++generation,done);}
-window.StremoninoAccount={login:login,pair:pair,cancelPair:cancelPair,refresh:refresh,pull:pull,disconnect:disconnect,restore:restore,remember:remember,libraryChange:libraryChange,state:function(){return {connected:!!key,busy:!!pending||pairing||libraryBusy,pairing:pairing,remembered:!!remembered(),stats:stats};}};
+window.StremoninoAccount={login:login,pair:pair,cancelPair:cancelPair,refresh:refresh,pull:pull,disconnect:disconnect,restore:restore,remember:remember,libraryChange:libraryChange,edit:edit,state:function(){return {connected:!!key,busy:!!pending||pairing||libraryBusy,pairing:pairing,remembered:!!remembered(),stats:stats};}};
 }());

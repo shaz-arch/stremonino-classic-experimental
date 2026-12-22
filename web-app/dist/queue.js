@@ -26,6 +26,18 @@ function set(records){
  records.forEach(function(r){if(!r||typeof r._id!=='string')return;if(r._id.indexOf('stremiolite:')===0){hidden[r._id]=r;return;}if(TYPES[r.type]!==1||typeof r.name!=='string')return;var i=info(r);infos.push(i);byId[i.id]=i;});
 }
 function update(r){if(!ready||!r||TYPES[r.type]!==1)return;var i=info(r);infos=infos.filter(function(x){return x.id!==i.id;});infos.push(i);byId[i.id]=i;version++;}
+/** Records just read or saved, taken in without fetching everything again. */
+function absorb(recs){if(!ready)return;recs.forEach(function(r){if(r&&typeof r._id==='string'&&r._id.indexOf('stremiolite:')===0)hidden[r._id]=r;else update(r);});version++;}
+function known(id){return !!hidden[id]||!!byId[id];}
+/** Where one title sits: what the title page's buttons say. */
+function title(id,type,now){
+ now=now||Date.now();function has(rec){return entries('stremiolite:'+rec).some(function(e){return e.id===id;});}
+ var i=byId[id],w=entries('stremiolite:waiting').filter(function(e){return e.id===id;})[0],c=choices(),mode='';
+ if(type==='series')followed(infos).forEach(function(f){if(f.id===id)mode=f.mode;});
+ var film=c.films.filter(function(f){return f.id===id;})[0],tier=entries('stremiolite:tiers').filter(function(e){return e.id===id;})[0];
+ return {next:has('next'),checkout:has('basket'),pinned:has('pinned'),favourite:!!(i&&i.inLibrary),wait:w?{better:w.better,ready:w.ready,have:w.have}:null,film:film?text(film.note)||'not out yet':'',mode:mode,
+ lists:entries('stremiolite:mylists').map(function(l){return {id:l.id,name:l.name,on:has('mylist:'+l.id)};}),tier:tier?tier.year:'',info:i||null,checks:checks(now)};
+}
 function clear(){set(null);shows=Object.create(null);}
 /** What was played on this TV since the account last heard about it, laid over the account's own. */
 function merged(local){
@@ -152,5 +164,5 @@ function status(k,f){
  if(k==='CHECKOUT'){var ok=count(function(i){return i.plays;}),known=count(function(i){return i.known;});return [ok?ok+' play now':'',known-ok?(known-ok)+' to wait for':'',n-known?(n-known)+' not checked lately':''].filter(Boolean).join(' · ');}
  return plural(n,'title');
 }
-window.StremoninoQueue={set:set,update:update,clear:clear,ready:function(){return ready;},version:function(){return version;},read:read,billboard:billboard,status:status,keepShow:keepShow,showDates:showDates,dayKey:dayKey,dayName:dayName};
+window.StremoninoQueue={set:set,absorb:absorb,known:known,title:title,left:left,clock:clock,update:update,clear:clear,ready:function(){return ready;},version:function(){return version;},read:read,billboard:billboard,status:status,keepShow:keepShow,showDates:showDates,dayKey:dayKey,dayName:dayName};
 }());
