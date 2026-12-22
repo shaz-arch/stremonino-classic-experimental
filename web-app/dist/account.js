@@ -6,7 +6,7 @@ function request(method,body,done){
  var x=new XMLHttpRequest(),finished=false;
  function end(err,result){if(finished)return;finished=true;done(err,result);}
  try{x.open('POST',API+method,true);x.timeout=18000;x.setRequestHeader('Content-Type','application/json');
- x.onload=function(){var d;try{if(x.responseText.length>4000000)return end('Response too large.');d=JSON.parse(x.responseText);}catch(e){return end('Invalid response from Stremio.');}
+ x.onload=function(){var d;try{if(x.responseText.length>16000000)return end('Response too large.');d=JSON.parse(x.responseText);}catch(e){return end('Invalid response from Stremio.');}
  if(x.status===401||x.status===403||d.error)return end(method==='login'?'Sign-in rejected by Stremio. Check the email/password.':'Stremio rejected the add-on request. Sign in again.');
  if(x.status<200||x.status>=300||!Object.prototype.hasOwnProperty.call(d,'result'))return end('Stremio API error ('+x.status+').');
  end(null,d.result);};
@@ -20,8 +20,18 @@ function fetchAddons(token,done){
  var addons=Array.isArray(result)?result:result&&result.addons;
  if(!Array.isArray(addons))return done('Stremio returned an unexpected add-on collection.');
  stats=window.StremoninoMedia.syncAccountAddons(addons);done(null,stats);
- if(window.StremoninoCatalogue){window.StremoninoCatalogue.setAddons(addons);request('datastoreGet',{authKey:key,collection:'libraryItem',ids:[],all:true},function(error,records){if(token===generation)window.StremoninoCatalogue.setLibrary(records,error);});}
+ if(window.StremoninoCatalogue){window.StremoninoCatalogue.setAddons(addons);loadLibrary(token,function(){});}
  });
+}
+// Every record on the account: titles, and the hidden ones that hold the Basket. Read only.
+function loadLibrary(token,done){request('datastoreGet',{authKey:key,collection:'libraryItem',ids:[],all:true},function(error,records){
+ if(token!==generation)return;var ok=!error&&Array.isArray(records);
+ if(window.StremoninoQueue)window.StremoninoQueue.set(ok?records:null);if(ok&&window.StremoninoBasket)window.StremoninoBasket.loaded();
+ window.StremoninoCatalogue.setLibrary(records,error);done(ok?null:error||'Unexpected answer from Stremio.');});}
+/** The latest library, without fetching the add-ons again. A failure leaves what's already shown. */
+function pull(done){
+ if(!key||pending||pairing||libraryBusy)return done('Account is busy.');var token=generation;
+ libraryBusy=true;request('datastoreGet',{authKey:key,collection:'libraryItem',ids:[],all:true},function(error,records){if(token!==generation)return;libraryBusy=false;if(error||!Array.isArray(records))return done(error||'Unexpected answer from Stremio.');window.StremoninoQueue.set(records);window.StremoninoCatalogue.setLibrary(records,null);done(null);});
 }
 function forget(){try{localStorage.removeItem(rememberKey);}catch(e){}}
 function remembered(){try{var v=JSON.parse(localStorage.getItem(rememberKey)||'null');if(v&&typeof v.key==='string'&&v.key&&v.expires>Date.now())return v;forget();}catch(e){}return null;}
@@ -78,5 +88,5 @@ function libraryChange(ctx,action,value,done){
  request('datastorePut',{authKey:auth,collection:'libraryItem',changes:[change]},function(error){if(token!==generation)return;if(error)return finish('Account update not confirmed. Refresh before retrying.');window.StremoninoCatalogue.updateRecord(change);finish(null,change);});});
 }
 function refresh(done){if(!key)return done('Sign in first.');if(pending||pairing||libraryBusy)return done('Already connecting.');fetchAddons(++generation,done);}
-window.StremoninoAccount={login:login,pair:pair,cancelPair:cancelPair,refresh:refresh,disconnect:disconnect,restore:restore,remember:remember,libraryChange:libraryChange,state:function(){return {connected:!!key,busy:!!pending||pairing||libraryBusy,pairing:pairing,remembered:!!remembered(),stats:stats};}};
+window.StremoninoAccount={login:login,pair:pair,cancelPair:cancelPair,refresh:refresh,pull:pull,disconnect:disconnect,restore:restore,remember:remember,libraryChange:libraryChange,state:function(){return {connected:!!key,busy:!!pending||pairing||libraryBusy,pairing:pairing,remembered:!!remembered(),stats:stats};}};
 }());

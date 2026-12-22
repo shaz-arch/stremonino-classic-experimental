@@ -377,3 +377,103 @@ body[data-theme="Rose"]{--amber:#ffabbb;--tint:#41212a;--raised:#2b1219;--ground
 #settingsScreen{overflow-y:auto}
 #calendarTools .tile-meta,.tile[data-event] .tile-meta{white-space:normal;font-size:14px}
 #profileStatus,#waitStatus{font-size:14px;color:var(--amber)}
+
+/* ── Web 3.0: Modern's five-item menu and Basket. No flex gaps or newer CSS: the TV's browser is old. ── */
+[hidden]{display:none!important}
+.ico{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none;display:block}
+.rail{background:var(--bar);padding:26px 12px;border:0;display:flex;flex-direction:column}
+.rail nav{flex:1}
+.rail nav button{height:52px;width:216px;padding:0 15px;margin:0 0 6px;border-radius:12px;font-size:19px;color:var(--text)}
+.rail nav .glyph{flex:0 0 26px;width:26px;margin:0 16px 0 0;color:inherit}
+.rail nav button.active{background:var(--amber);color:#1a1206;width:56px;overflow:hidden}
+.rail nav button.active .glyph{color:inherit}
+.rail:focus-within nav button.active,.rail.expanded nav button.active{width:216px;background:none;color:var(--amber)}
+.rail nav button:focus,.rail:focus-within nav button.active:focus{background:var(--amber);color:#1a1206;outline:0!important}
+#who{display:flex;align-items:center;width:216px;height:56px;padding:0 0 0 8px;margin:0 0 20px;border-radius:12px;text-align:left}
+#who:focus{background:var(--amber);color:#1a1206;outline:0!important}
+.who-letter{flex:0 0 40px;height:40px;line-height:36px;border:2px solid var(--amber);border-radius:50%;text-align:center;color:var(--amber);font:700 21px/36px WebSpace,Arial,sans-serif;margin-right:11px}
+#who:focus .who-letter{color:#1a1206;border-color:#1a1206}
+#who strong{display:block;font:700 19px/1.2 WebSpace,Arial,sans-serif}#who small{font-size:12px;opacity:.75}
+.rail .foot{padding:0 0 0 6px;font:13px Consolas,"DejaVu Sans Mono",monospace;color:var(--dim)}
+
+#basketHome{flex:1;min-height:0;position:relative}
+#basketScroll{position:absolute;top:0;right:0;bottom:0;left:0;overflow-y:auto;overflow-x:hidden;scrollbar-width:none;padding-bottom:0}
+#basketScroll::-webkit-scrollbar,.bstrip::-webkit-scrollbar{display:none}
+#basketScroll:after{content:"";display:block;height:330px}
+.folder #basketScroll:after{height:60px}
+#basketScroll h1{font-size:36px;line-height:1.1;margin:0;letter-spacing:-.5px}
+#basketScroll h1.bsolo{padding:30px 48px 0}
+.btop{padding:30px 48px 0;min-height:88px}
+.btop-line{display:flex;align-items:center;justify-content:space-between}
+.bstatus{margin:6px 0 0;font:14px Consolas,"DejaVu Sans Mono",monospace;color:var(--amber)}
+.bchip{display:inline-flex;align-items:center;height:44px;padding:0 17px;border:1px solid var(--line);border-radius:12px;background:var(--raised);font-size:16px;margin-right:12px}
+.btop .bchip{margin:0}.bchip .ico{width:20px;height:20px;margin-right:9px}
+.bchip.on{background:var(--amber);color:#1a1206;border-color:var(--amber);font-weight:700}
+.blabel{margin:0 48px 9px;font:700 13px/1.2 Consolas,"DejaVu Sans Mono",monospace;letter-spacing:2px;text-transform:uppercase;color:var(--amber)}
+.bboard-wrap{padding:8px 0 26px}
+.bboard{display:block;position:relative;width:calc(100% - 96px);margin:0 48px;height:262px;border-radius:18px;overflow:hidden;background:var(--raised);text-align:left;padding:0}
+.bboard-pic,.bboard-pic img,.bboard-veil{position:absolute;top:0;left:0;width:100%;height:100%}
+.bboard-pic img{object-fit:cover;object-position:center 28%;opacity:0;transition:opacity .7s}.bboard-pic img.in{opacity:1}
+.bboard-veil{background:linear-gradient(0deg,rgba(14,11,7,.94) 4%,rgba(14,11,7,.5) 45%,rgba(14,11,7,0) 78%)}
+.bboard-copy{position:absolute;left:24px;bottom:20px;right:170px}
+.bboard-copy .bp-badge{position:static;display:inline-block;max-width:none}
+.bboard-copy strong{display:block;font:700 31px/1.2 WebSpace,Arial,sans-serif;margin:9px 0 5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bboard-line{display:block;font:15px Consolas,"DejaVu Sans Mono",monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bboard-dots{position:absolute;right:24px;bottom:26px;display:flex}
+.bboard-dots i{width:8px;height:5px;border-radius:3px;background:rgba(244,235,221,.5);margin-left:6px}.bboard-dots i.cur{width:24px;background:var(--amber)}
+.bshelf{padding:0 0 22px;position:relative}
+.bshelf .blabel,.bcal .blabel{padding-top:8px}
+.bhead{display:flex;align-items:center;margin:0 48px 0;height:32px;color:var(--amber)}
+.bhead .ico{width:22px;height:22px;margin-right:11px}
+.bhead h2{font-size:23px;margin:0;color:var(--text);white-space:nowrap}
+.bcount{font:15px Consolas,"DejaVu Sans Mono",monospace;color:var(--dim);margin-left:12px}
+.bhours{font:700 13px Consolas,"DejaVu Sans Mono",monospace;background:var(--amber);color:#1a1206;padding:3px 7px;border-radius:5px;margin-left:12px;white-space:nowrap}
+.bline{display:none;flex:1;min-width:0;margin-left:24px;text-align:right;font:14px Consolas,"DejaVu Sans Mono",monospace;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bshelf:focus-within .bline{display:block}
+.bstrip{display:flex;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;padding:15px 48px 13px;position:relative}
+.bstrip:after{content:"";flex:0 0 34px}
+.framed:before{content:"";position:absolute;top:-10px;bottom:8px;left:32px;right:32px;border:2px solid rgba(242,181,63,.55);border-radius:20px;pointer-events:none}
+.framed{margin-top:12px}
+.bp{position:relative;flex:0 0 150px;height:225px;margin-right:16px;padding:0;border-radius:11px;overflow:hidden;background:var(--raised);text-align:left;transition:transform .15s}
+.bp:focus{transform:scale(1.045);z-index:2}
+.bp-img{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover}
+.bp-img[data-src]{visibility:hidden}
+.bp-name{position:absolute;left:11px;right:11px;top:42%;font:700 16px/1.25 WebSpace,Arial,sans-serif;color:var(--dim);text-align:center}
+.bp-badge{position:absolute;top:8px;left:8px;max-width:134px;padding:3px 7px;border-radius:5px;background:rgba(14,11,7,.9);color:var(--text);font:13px/1.3 Consolas,"DejaVu Sans Mono",monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bp-badge.loud{background:var(--amber);color:#1a1206;font-weight:700}
+.bp-pin{position:absolute;right:8px;bottom:12px;padding:5px;border-radius:50%;background:rgba(14,11,7,.9);color:var(--amber)}.bp-pin .ico{width:15px;height:15px}
+.bp-bar{position:absolute;left:0;right:0;bottom:0;height:5px;background:rgba(14,11,7,.9)}.bp-bar i{display:block;height:100%;background:var(--amber)}
+.bp-all{border:1px solid var(--line);background:none;color:var(--amber);text-align:center;font-size:17px}.bp-all:focus{background:var(--raised)}
+.bcal{padding:0 0 26px}
+.bcal-box{display:flex;margin:0 48px;padding:16px 20px 18px;border-radius:16px;background:var(--raised)}
+.bcal-box .bhead{margin:0 0 6px}
+.bcal-grid{flex:0 0 58%}
+.bweek{display:flex;margin-bottom:5px}
+.bday{flex:1;height:40px;line-height:38px;margin-right:6px;padding:0;border:2px solid transparent;border-radius:9px;text-align:center;font:15px/36px Consolas,"DejaVu Sans Mono",monospace;color:var(--dim)}
+.bday.name{height:24px;line-height:24px;font-size:13px}.bday.past{opacity:.5}
+.bday.has{background:var(--tint);color:var(--amber);font-weight:700;opacity:1}.bday.today{border-color:var(--amber)}
+.bday.has:focus{background:var(--amber);color:#1a1206;outline:0!important}
+.bcal-day{flex:1;min-width:0;margin-left:16px;padding-left:22px;border-left:1px solid var(--line)}
+.bcal-day h3{margin:5px 0 12px;font-size:19px;color:var(--amber)}
+.bcal-item{display:flex;align-items:center;margin-bottom:9px}
+.bcal-item img{width:34px;height:51px;object-fit:cover;border-radius:5px;margin-right:12px;background:var(--line);flex:none}
+.bcal-text{min-width:0}.bcal-text strong,.bcal-text span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bcal-text strong{font-size:16px}.bcal-text span,.bcal-more{font:13px/1.5 Consolas,"DejaVu Sans Mono",monospace;color:var(--dim)}
+.bicons{display:flex;padding:12px 48px}
+.bicon{flex:1;padding:10px 4px;border-radius:14px;font-size:15px;text-align:center}
+.bicon-ring{position:relative;display:block;width:64px;height:64px;margin:0 auto 8px;border:1px solid var(--line);border-radius:50%;padding:18px}
+.bicon-n{position:absolute;top:-3px;right:-9px;min-width:25px;padding:2px 6px;border:1px solid var(--line);border-radius:20px;background:var(--raised);font:700 12px/1.4 Consolas,"DejaVu Sans Mono",monospace}
+.bnotice{margin:90px auto 0;max-width:620px;text-align:center;padding:0 24px 40px}
+.bnotice>.ico{width:58px;height:58px;margin:0 auto 18px;color:var(--amber);stroke-width:1.3}
+.bnotice h2{font-size:29px;margin:0 0 10px}.bnotice p{font-size:18px;line-height:1.5;color:var(--dim);margin:0 0 24px}
+.bnotice .primary{font-size:18px;padding:14px 34px;border-radius:12px}
+.bbar{padding:12px 48px 8px;display:flex}
+#basketScroll .bgroup{font-size:18px;color:var(--dim);margin:18px 48px 8px;padding-top:14px;border-top:1px solid var(--line)}
+.brow{display:flex;align-items:center;width:calc(100% - 96px);margin:0 48px 8px;padding:8px 18px 8px 10px;border:1px solid var(--line);border-radius:12px;text-align:left}
+.brow:focus{background:var(--raised)}
+.brow-img{width:48px;height:72px;object-fit:cover;border-radius:6px;background:var(--raised);margin-right:17px;flex:none}
+.brow-text{flex:1;min-width:0;margin-right:16px}.brow-text strong,.brow-text span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.brow-text strong{font-size:19px}.brow-text span{font:14px/1.5 Consolas,"DejaVu Sans Mono",monospace;color:var(--dim)}
+.brow .ico{width:22px;height:22px;color:var(--dim);margin-left:12px}.brow .ico.amber{color:var(--amber)}
+.bempty{margin:30px 48px;font-size:19px;color:var(--dim)}
+.detail-actions button:not(.primary):not(.secondary){padding:10px 16px;border:1px solid var(--line);border-radius:10px;background:rgba(26,21,14,.85)}

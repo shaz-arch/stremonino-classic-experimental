@@ -4,6 +4,19 @@ Serve dist/ over HTTPS. No build or package manager required. The browser
 contacts Cinemeta, Stremio and user-configured providers directly. This branch
 contains the Web adaptation. Android Modern and Classic remain separate.
 
+## Web 3.0 - the Basket (branch tv-basket)
+
+- The menu is Modern's: Basket, Browse, Index, Search, You. Settings is under You (or Switch profile).
+- `queue.js` reads the Basket's hidden account records (`stremiolite:basket`, `next`, `waiting`,
+  `following`, `checks`, `pinned`, `front`, `mylists`, `listorder`, `tiers`) by the shared core's rules.
+  It is READ ONLY: no request and no storage in that file. `basket.js` draws it as Modern's stick
+  Basket (QueueScreen.kt, BasketHome).
+- Stream statuses are the phone's and stick's own checks (six hours); the TV doesn't check by itself.
+- Not here yet: choosing in Checkout, pinning, shared lists, the profiles inside one Stremio login.
+- Left out on purpose: Taste lab, downloads, trailers.
+- Next: the title page, then Browse and Index, then the player and You.
+- Must stay ES5, with no flex `gap`. Test: `for t in tests/*.test.js; do node $t; done`
+
 ## Web 2.0
 
 - Four local profile slots. Profile 1 keeps the original localStorage names.
