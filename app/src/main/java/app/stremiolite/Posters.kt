@@ -29,12 +29,14 @@ class Posters(
     private val ready: () -> Unit,
 ) {
     enum class Finish { ROUND, FADE }
+    /** Two bytes a dot; a fade needs four, or it shows as bands. */
+    private val depth = if (finish == Finish.FADE) Bitmap.Config.ARGB_8888 else Bitmap.Config.RGB_565
 
     private val main = Handler(Looper.getMainLooper())
     private val heap = (context.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager).memoryClass
-    private val room = (heap / share).coerceIn(3, 24) * 1024 * 1024
+    private val room = (heap / share).coerceIn(if (finish == Finish.FADE) 4 else 3, 24) * 1024 * 1024
     private val kept = object : LruCache<String, Bitmap>(room) { override fun sizeOf(k: String, v: Bitmap) = v.byteCount }
-    private val dir = File(context.cacheDir, if (finish == Finish.FADE) "art-$w" else "posters-$w").apply { mkdirs() }
+    private val dir = File(context.cacheDir, if (finish == Finish.FADE) "art2-$w" else "posters-$w").apply { mkdirs() }
 
     private val lock = Object()
     private var waiting: List<String> = emptyList()
@@ -129,7 +131,7 @@ class Posters(
         val file = File(dir, name(url))
         if (file.isFile) {
             val t = System.currentTimeMillis()
-            val b = BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.RGB_565 })
+            val b = BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inPreferredConfig = depth })
             if (b != null && b.width == w && b.height == h) {
                 fromDisk++; made++; makeMs += System.currentTimeMillis() - t
                 file.setLastModified(System.currentTimeMillis())
@@ -144,7 +146,7 @@ class Posters(
         synchronized(lock) { made++; makeMs += System.currentTimeMillis() - t }
         runCatching {
             val part = File(dir, file.name + ".part")
-            part.outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, 85, it) }
+            part.outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, if (finish == Finish.FADE) 94 else 85, it) }
             part.renameTo(file)
         }
         return b
@@ -158,9 +160,9 @@ class Posters(
         var s = 1
         while (o.outWidth / (s * 2) >= w && o.outHeight / (s * 2) >= h) s *= 2
         val raw = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply {
-            inSampleSize = s; inPreferredConfig = Bitmap.Config.RGB_565
+            inSampleSize = s; inPreferredConfig = depth
         }) ?: return null
-        val out = Bitmap.createBitmap(w, h, Bitmap.Config.RGB_565)
+        val out = Bitmap.createBitmap(w, h, depth)
         val k = maxOf(w.toFloat() / raw.width, h.toFloat() / raw.height)
         val cw = (w / k).toInt().coerceAtMost(raw.width)
         val ch = (h / k).toInt().coerceAtMost(raw.height)
