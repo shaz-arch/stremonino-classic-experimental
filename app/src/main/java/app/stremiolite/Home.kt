@@ -98,7 +98,7 @@ object Home {
             board?.takeIf { !asLines }?.let { b ->
                 val expired = loadError?.contains("session", ignoreCase = true) == true
                 b.show(
-                    if (list != null) Index.front(app, Index.entries(app, list)) else emptyList(),
+                    if (list != null) Index.entries(app, list) else emptyList(),
                     when {
                         expired -> "Your sign-in has expired. Press OK to sign in again"
                         list != null -> "No catalogue rows found in your add-ons."

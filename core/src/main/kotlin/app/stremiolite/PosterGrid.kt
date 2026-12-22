@@ -35,8 +35,26 @@ class PosterGrid(
         return f.coerceIn(0, (size - fits).coerceAtLeast(0))
     }
 
-    fun up(): Boolean = if (row > 0) { row--; true } else false
-    fun down(): Boolean = if (row < sizes.size - 1) { row++; true } else false
+    /** Rows that sit square under each other (a grid of tiles, a keyboard): moving between two of them keeps your place across. */
+    var tied: (Int) -> Boolean = { false }
+
+    fun up(): Boolean = step(-1)
+    fun down(): Boolean = step(1)
+
+    private fun step(by: Int): Boolean {
+        val to = row + by
+        if (to !in sizes.indices) return false
+        if (tied(row) && tied(to)) {
+            val a = acrossOf(row); val b = acrossOf(to)
+            // A row of wider keys: the one roughly below.
+            columns[to] = if (a == b) column() else ((column() + 0.5) * b / a).toInt()
+        }
+        row = to
+        return true
+    }
+
+    /** Puts the remote on a tile. */
+    fun place(r: Int, c: Int) { row = r.coerceIn(0, (sizes.size - 1).coerceAtLeast(0)); columns[row] = c }
 
     /** Moves along the row; false at its end (or its start, where Left goes to the menu). */
     fun along(by: Int): Boolean {
@@ -86,6 +104,9 @@ object PosterLinks {
         Regex("tt\\d+").matches(id) -> "http://10.0.2.2:8000/h/$id.jpg"
         else -> ""
     }
+
+    /** A smaller copy still, for a poster an inch high, where the source has one. */
+    fun tiny(small: String): String = small.replace("/w300_and_h450_bestv2/", "/w154/").replace("%2Fw300_and_h450_bestv2%2F", "%2Fw154%2F")
 
     private val hugeWide = Regex("original|w500|w780|w1280|w1920.*", RegexOption.IGNORE_CASE)
     /** A wide picture (artwork, an episode's still) at [size], where the source has sizes. */

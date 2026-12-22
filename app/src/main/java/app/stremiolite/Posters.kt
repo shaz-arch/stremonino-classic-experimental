@@ -66,6 +66,8 @@ class Posters(
 
     /** The small link for a poster (what to pass to [get] and [want]). */
     fun link(url: String, id: String): String = keep(PosterLinks.small(url, id), url)
+    /** The link for a very small one, from [link]'s. */
+    fun tiny(small: String): String { val t = PosterLinks.tiny(small); if (t != small) full[t] = small; return t }
     /** The same for a wide picture, asked for at one of TMDB's widths ([size], e.g. "w780"). */
     fun wide(url: String, size: String): String = keep(PosterLinks.wide(url, size), url)
     private fun keep(small: String, url: String): String { if (url.isNotEmpty() && small != url) full[small] = url; return small }

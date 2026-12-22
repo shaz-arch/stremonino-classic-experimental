@@ -7,7 +7,7 @@ import android.graphics.Typeface
 import android.view.KeyEvent
 
 /**
- * Modern's menu, Basket and Browse, for a stick too old for Modern: the whole screen is one view that
+ * Modern's menu, Basket, Browse, Index and Search, for a stick too old for Modern: the whole screen is one view that
  * draws itself, with nothing on it but text and pictures already at their size. No blur, no fades.
  */
 @SuppressLint("ViewConstructor")
@@ -28,7 +28,7 @@ class PosterHome(app: MainActivity, private val open: (Part) -> Unit) : Board(ap
         val go: () -> Unit,
     ) { var nameLines: List<String>? = null }
 
-    private enum class Kind { POSTERS, WIDE, CALENDAR }
+    private enum class Kind { POSTERS, WIDE, CALENDAR, /** Folders and rows, four across. */ DOORS, /** The keyboard. */ KEYS, WIDEKEYS, CHIPS }
 
     private class Line(val key: String, val name: String, val entry: Folders.Entry?, val kind: Kind = Kind.POSTERS) {
         var tiles: List<Tile> = emptyList()
@@ -51,6 +51,16 @@ class PosterHome(app: MainActivity, private val open: (Part) -> Unit) : Board(ap
         private const val MOST = 30      // posters in a row; "See all" opens the rest
 
         private var latest: java.lang.ref.WeakReference<PosterHome>? = null
+
+        /** To Search in the menu ([q]: straight to its results); false when this look isn't on. */
+        fun search(app: MainActivity, q: String?): Boolean {
+            val h = latest?.get() ?: return false
+            if (!on(app) || !app.backTo(h)) return false
+            h.closePanel()
+            h.turnTo(Part.SEARCH)
+            if (q != null) h.find(q)
+            return true
+        }
 
         fun speed(app: MainActivity): Screen {
             val h = latest?.get()
@@ -111,33 +121,50 @@ class PosterHome(app: MainActivity, private val open: (Part) -> Unit) : Board(ap
     /** One part of the menu that's drawn here, with its own rows and its own place in them. */
     private inner class Page {
         var lines: List<Line> = emptyList()
-        val grid = PosterGrid(7).also { g -> g.acrossOf = { r -> if (lines.getOrNull(r)?.kind == Kind.WIDE) 2 else 7 } }
+        val grid = PosterGrid(7).also { g -> 
+            g.acrossOf = { r -> when (lines.getOrNull(r)?.kind) { Kind.WIDE -> 2; Kind.DOORS -> 4; Kind.KEYS -> 10; Kind.WIDEKEYS -> 7; Kind.CHIPS -> 5; else -> 7 } }
+            g.tied = { r -> lines.getOrNull(r)?.let { it.kind == Kind.DOORS || it.kind == Kind.KEYS || it.kind == Kind.WIDEKEYS } == true }
+        }
         var y = -1f
+        var want = 0f
         fun put(fresh: List<Line>) {
             val on = lines.getOrNull(grid.row)?.key
             val same = fresh.map { it.key } == lines.map { it.key }
             lines = fresh
             sizes()
             // The rows have changed places: stay on the one you were on, if it's still here.
-            if (!same) { val was = grid.row; grid.reset(); val i = fresh.indexOfFirst { it.key == on }.let { if (it < 0) minOf(was, fresh.size - 1) else it }; if (i > 0) repeat(i) { grid.down() }; y = -1f; fresh.forEach { it.x = -1f } }
+            if (!same) {
+                val was = grid.row; val col = grid.column()
+                grid.reset()
+                val i = fresh.indexOfFirst { it.key == on }
+                if (i >= 0) grid.place(i, col) else grid.place(minOf(was, fresh.size - 1), 0)
+                y = -1f
+                fresh.forEach { it.x = -1f }
+            }
         }
         fun sizes() { grid.sizes = lines.map { if (it.kind == Kind.CALENDAR) 1 else it.tiles.size } }
     }
 
     private val basketPage = Page()
     private val browse = Page()
+    private val index = Page()
+    private val finder = Page()
     private var part = Part.BASKET
     private var settled = false      // the part has been chosen (by you, or by what there is to show)
-    private val page get() = if (part == Part.BASKET) basketPage else browse
+    private val page get() = when (part) { Part.BASKET -> basketPage; Part.INDEX -> index; Part.SEARCH -> finder; else -> browse }
     private val grid get() = page.grid
     private val lines get() = page.lines
     private val calendar = CalendarGrid()
     private var dated: Map<String, List<BasketShelves.Item>> = emptyMap()
 
     private val bw = (400 * u).toInt()
-    private fun tall(l: Line) = if (l.kind == Kind.CALENDAR) 400 * u else pitch
-    private fun wideOf(l: Line) = if (l.kind == Kind.WIDE) bw else pw
-    private fun stepOf(l: Line) = wideOf(l) + 16 * u
+    private fun compact(l: Line?) = l != null && l.kind != Kind.POSTERS && l.kind != Kind.WIDE && l.kind != Kind.CALENDAR
+    private fun tall(l: Line) = when (l.kind) { Kind.CALENDAR -> 400 * u; Kind.DOORS -> 158 * u; Kind.KEYS, Kind.WIDEKEYS -> 58 * u; Kind.CHIPS -> 66 * u; else -> pitch }
+    private fun wideOf(l: Line) = when (l.kind) { Kind.WIDE -> bw; Kind.DOORS -> (258 * u).toInt(); Kind.KEYS -> (84 * u).toInt(); Kind.WIDEKEYS -> (145 * u).toInt(); Kind.CHIPS -> (200 * u).toInt(); else -> pw }
+    private fun highOf(l: Line) = when (l.kind) { Kind.DOORS -> 142 * u; Kind.KEYS, Kind.WIDEKEYS -> 50 * u; Kind.CHIPS -> 50 * u; else -> ph.toFloat() }
+    private fun stepOf(l: Line) = wideOf(l) + (if (l.kind == Kind.KEYS || l.kind == Kind.WIDEKEYS) 8 else 16) * u
+    /** Where a page's rows start: lower where the words at the top change with the title you're on. */
+    private val base get() = when (part) { Part.INDEX -> 138 * u; Part.SEARCH -> 200 * u; else -> top }
     private var menuAt = -1          // -1: among the posters
     val smooth = Smoothness()
     private var marks: Map<String, String> = emptyMap()
@@ -153,10 +180,13 @@ class PosterHome(app: MainActivity, private val open: (Part) -> Unit) : Board(ap
     // ---- what's in it --------------------------------------------------------------------------
 
     /** The rows as they're arranged now. Rows already loaded are kept. */
-    fun show(front: List<Folders.Entry>, status: String, action: (() -> Unit)?) {
+    fun show(entries: List<Folders.Entry>, status: String, action: (() -> Unit)?) {
         message = status
         messageAction = action
         marks = History.marks(app)
+        val front = Index.front(app, entries)
+        this.entries = entries
+        tree = null
         val old = browse.lines.associateBy { it.key }
         val watching = watching()
         val fresh = ArrayList<Line>()
@@ -164,7 +194,114 @@ class PosterHome(app: MainActivity, private val open: (Part) -> Unit) : Board(ap
         front.forEach { e -> val k = Folders.rowKey(e.addon, e.catalog); fresh += old[k]?.takeIf { it.name == e.name && it.entry?.addon === e.addon } ?: Line(k, e.name, e) }
         browse.put(fresh)
         if (part == Part.BASKET || !settled) fillBasket()
+        if (part == Part.INDEX) fillIndex()
         settle()
+    }
+
+    // ---- the Index -----------------------------------------------------------------------------
+
+    private var entries: List<Folders.Entry> = emptyList()
+    private var tree: Layout.Node? = null
+    private var folder = ""
+    private var indexLine = ""
+    private val spots = HashMap<String, Pair<Int, Int>>()
+
+    private fun node(n: Layout.Node, path: String): Layout.Node? = if (n.path == path) n else n.folders.firstNotNullOfOrNull { node(it, path) }
+    private fun many(n: Int, what: String) = "$n $what" + if (n == 1) "" else "s"
+
+    /** The folder you're in, as tiles: its folders first, then its rows. */
+    private fun fillIndex() {
+        val root = tree ?: Layout.tree(entries, Settings.layout(app)).also { tree = it }
+        val n = node(root, folder) ?: root.also { folder = "" }
+        indexLine = when {
+            entries.isEmpty() -> message
+            n.folders.isEmpty() && n.rows.isEmpty() -> "No folders: every row is on Browse."
+            else -> listOf(if (n.folders.isNotEmpty()) many(n.folders.size, "folder") else "", if (n === root) many(n.count, "row") else if (n.rows.isNotEmpty()) many(n.rows.size, "row") else "").filter { it.isNotEmpty() }.joinToString(" · ")
+        }
+        val tiles = n.folders.map { f -> Tile("", f.name, many(f.count, "row"), "", "", note = "folder", basket = null) { goFolder(f.path) } } +
+            n.rows.map { e -> Tile("", e.name, MetaParse.typeLabel(e.catalog.type), "", "", note = "rows", basket = null) { app.push(Catalogs.screen(app, e.addon, e.catalog, e.name)) } }
+        index.put(tiles.chunked(4).mapIndexed { i, four -> Line("$folder/$i", "", null, Kind.DOORS).also { it.tiles = four; it.state = 2 } })
+    }
+
+    private fun goFolder(path: String) {
+        spots[folder] = index.grid.row to index.grid.column()
+        val back = folder.startsWith(path)
+        folder = path
+        fillIndex()
+        (if (back) spots[path] else null).let { index.grid.place(it?.first ?: 0, it?.second ?: 0) }
+        index.want = 0f
+        settle()
+    }
+
+    // ---- Search --------------------------------------------------------------------------------
+
+    private var typed = ""
+    private var run: SearchRun? = null
+    /** Go to the first result when it comes, unless you've moved on. */
+    private var jump = false
+
+    private fun key(face: String, act: () -> Unit) = Tile("", face, "", "", "", basket = null) { act() }
+    private val board by lazy {
+        listOf("1234567890", "QWERTYUIOP", "ASDFGHJKL'", "ZXCVBNM-&:").mapIndexed { i, k ->
+            Line("key$i", "", null, Kind.KEYS).also { l -> l.state = 2; l.tiles = k.map { ch -> key(ch.toString()) { type(ch.toString()) } } }
+        } + Line("keys", "", null, Kind.WIDEKEYS).also { l ->
+            l.state = 2
+            l.tiles = listOfNotNull(key("Space") { type(" ") }, key("Delete") { typed = typed.dropLast(1) }, key("Clear") { typed = "" }, key("Search") { find(typed) },
+                if (Voice.available(app)) key("Speak") { Voice.listen(app) } else null, key("On my phone") { Search.start(app) },
+                if (Settings.geminiKey(app).isNotBlank()) key("Ask AI") { Search.askAi(app) } else null)
+        }
+    }
+
+    private fun type(s: String) { if (typed.length < 60) typed += if (typed.isEmpty() || typed.endsWith(" ")) s else s.lowercase() }
+
+    private fun find(q: String) {
+        val t = q.trim()
+        if (t.length < 2) { app.toast("Type at least two letters"); return }
+        typed = t
+        Search.remember(app, t)
+        run?.stop()
+        jump = true
+        val r = SearchRun(app, t) { fillSearch(); if (part == Part.SEARCH) settle() }
+        run = r
+        r.start()
+    }
+
+    private fun fillSearch() {
+        val r = run
+        val fresh = ArrayList(board)
+        fun row(key: String, name: String, list: List<Pair<Addon, Meta>>, all: Boolean) {
+            if (list.isEmpty()) return
+            val old = finder.lines.firstOrNull { it.key == key && it.ids == list.map { p -> p.second.id } }
+            fresh += old ?: Line(key, if (all) "$name  ·  ${list.size}" else name, null).also { l ->
+                l.state = 2
+                l.ids = list.map { it.second.id }
+                l.tiles = list.take(MOST).map { (a, m) -> tile(a, m) } +
+                    if (all && list.size > 7) listOf(Tile("", "See all", name, "Opens them as a list you can sort.", "", basket = null) { app.push(PosterList.of(app, name, "\"${r?.query}\"") { list }) }) else emptyList()
+            }
+        }
+        if (r == null) {
+            val recent = Search.recent(app)
+            if (recent.isNotEmpty()) (recent.map { q -> key(q) { find(q) } } + key("Clear these") { Search.forget(app); fillSearch() })
+                .chunked(5).forEachIndexed { i, five -> fresh += Line("recent$i", if (i == 0) "Recent searches" else "", null, Kind.CHIPS).also { it.tiles = five; it.state = 2 } }
+        } else {
+            row("best", "Best matches", r.groups.best, false)
+            row("films", "Films", r.groups.films, true)
+            row("shows", "Shows", r.groups.shows, true)
+            row("collections", "Collections", r.groups.collections, true)
+            row("other", "Other", r.groups.other, true)
+            // Folders and rows of yours by that name, and Live TV channels.
+            val root = tree ?: Layout.tree(entries, Settings.layout(app)).also { tree = it }
+            fun folders(n: Layout.Node): List<Layout.Node> = n.folders + n.folders.flatMap { folders(it) }
+            val doors = folders(root).filter { it.name.contains(r.query, true) }.take(4).map { f -> Tile("", f.name, "Index · " + many(f.count, "row"), "", "", note = "folder", basket = null) { turnTo(Part.INDEX); goFolder(f.path) } } +
+                entries.filter { it.name.contains(r.query, true) }.distinctBy { it.name + it.catalog.type }.take(7).map { e -> Tile("", e.name, "Row · " + MetaParse.typeLabel(e.catalog.type), "", "", note = "rows", basket = null) { app.push(Catalogs.screen(app, e.addon, e.catalog, e.name)) } } +
+                (if (r.channels.isEmpty()) emptyList() else listOf(Tile("", "Live TV", many(r.channels.size, "channel"), "", "", note = "rows", basket = null) { app.push(Screen("Channels: ${r.query}", r.channels.map { Live.searchRow(app, it) })) }))
+            doors.chunked(4).forEachIndexed { i, four -> fresh += Line("place$i", if (i == 0) "Folders and rows" else "", null, Kind.DOORS).also { it.tiles = four; it.state = 2 } }
+        }
+        finder.put(fresh)
+        if (jump && r != null && finder.lines.size > board.size) {
+            if (finder.grid.row < board.size) finder.grid.place(board.size, 0)
+            jump = false
+        }
     }
 
     /** The Basket again, from your lists as they are now. */
@@ -225,13 +362,18 @@ class PosterHome(app: MainActivity, private val open: (Part) -> Unit) : Board(ap
         }
     }
 
-    override fun refreshed() { if (part == Part.BASKET) { fillBasket(); settle() } else invalidate() }
+    override fun refreshed() { marks = History.marks(app); if (part == Part.BASKET) { fillBasket(); settle() } else invalidate() }
 
     /** To another part of the menu, drawn here. */
     private fun turnTo(p: Part) {
         settled = true
         menuAt = -1
-        if (p != part) { part = p; if (p == Part.BASKET) fillBasket() }
+        if (p == Part.SEARCH && KidsGuard.hides(app)) { app.toast("Search is off on this profile"); menuAt = p.ordinal; return }
+        if (p == Part.INDEX && p == part && folder.isNotEmpty()) goFolder("")
+        if (p != part) {
+            part = p
+            when (p) { Part.BASKET -> fillBasket(); Part.INDEX -> fillIndex(); Part.SEARCH -> fillSearch(); else -> Unit }
+        }
         if (lines.isEmpty()) menuAt = p.ordinal
         settle()
     }
@@ -294,7 +436,7 @@ class PosterHome(app: MainActivity, private val open: (Part) -> Unit) : Board(ap
         // The same titles as are showing: nothing to redraw.
         if (l.state != 2 || ids != l.ids) {
             l.ids = ids
-            l.tiles = list.map { m -> tile(e, m) } +
+            l.tiles = list.map { m -> tile(e.addon, m) } +
                 Tile("", "See all", e.name, "Opens the whole row as a list.", "", basket = null) { app.push(Catalogs.screen(app, e.addon, e.catalog, e.name)) }
             l.state = 2
         }
@@ -310,11 +452,11 @@ class PosterHome(app: MainActivity, private val open: (Part) -> Unit) : Board(ap
     }
     private var warmed = false
 
-    private fun tile(e: Folders.Entry, m: Meta) = Tile(m.id, m.name,
+    private fun tile(from: Addon, m: Meta) = Tile(m.id, m.name,
         listOf(m.year, if (m.rating.isNotBlank()) "★ " + m.rating else "", m.runtime, m.genres.take(3).joinToString(", ")).filter { it.isNotBlank() }.joinToString("  ·  "),
         m.description.take(240), posters.link(m.poster, m.id),
         basket = { BasketList.toggle(app, m.id, m.type, m.name, m.year); marks = History.marks(app); invalidate() },
-    ) { app.push(Details.screen(app, e.addon, m)) }
+    ) { app.push(Details.screen(app, from, m)) }
 
     /** After a move or a change: asks for the rows and posters near the remote, and redraws. */
     private fun settle() {
@@ -329,11 +471,20 @@ class PosterHome(app: MainActivity, private val open: (Part) -> Unit) : Board(ap
 
     override fun shown() { smooth.pause(); warmed = false; sliding = slides(app); settle() }
     override fun rest() { posters.rest(); wide.rest() }
-    override fun close() { removeCallbacks(ahead); posters.close(); wide.close() }
+    override fun close() { removeCallbacks(ahead); run?.stop(); posters.close(); wide.close() }
 
     // ---- the remote ----------------------------------------------------------------------------
 
-    override fun back() { if (menuAt < 0) menuAt = part.ordinal else app.back() }
+    override fun back() {
+        when {
+            menuAt >= 0 -> app.back()
+            part == Part.INDEX && folder.isNotEmpty() -> goFolder(Layout.join(Layout.parts(folder).dropLast(1)))
+            // From the results back up to the keys, with a clean start.
+            part == Part.SEARCH && run != null && grid.row >= board.size -> { finder.grid.place(1, 0); settle() }
+            part == Part.SEARCH && run != null -> { run?.stop(); run = null; typed = ""; fillSearch(); settle() }
+            else -> menuAt = part.ordinal
+        }
+    }
 
     override fun press(code: Int, repeats: Int) {
         if (code != KeyEvent.KEYCODE_DPAD_CENTER && code != KeyEvent.KEYCODE_ENTER) smooth.pressed(System.currentTimeMillis())
@@ -347,7 +498,7 @@ class PosterHome(app: MainActivity, private val open: (Part) -> Unit) : Board(ap
             KeyEvent.KEYCODE_DPAD_RIGHT -> if (lines.isNotEmpty()) menuAt = -1
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> if (repeats == 0) {
                 val p = Part.values()[menuAt]
-                if (p == Part.BROWSE || p == Part.BASKET) turnTo(p) else open(p)
+                if (p != Part.YOU) turnTo(p) else open(p)
             }
         }
     }
@@ -379,7 +530,7 @@ class PosterHome(app: MainActivity, private val open: (Part) -> Unit) : Board(ap
             KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> grid.along(6)
             KeyEvent.KEYCODE_MEDIA_REWIND -> grid.along(-6)
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> {
-                if (repeats == 0) { if (tile != null) tile.go() else if (lines.isEmpty()) messageAction?.invoke() }
+                if (repeats == 0 || lines.getOrNull(grid.row)?.kind == Kind.KEYS) { if (tile != null) tile.go() else if (lines.isEmpty()) messageAction?.invoke() }
                 false
             }
             else -> { if (repeats == 0) tile?.basket?.invoke(); false }
@@ -400,17 +551,27 @@ class PosterHome(app: MainActivity, private val open: (Part) -> Unit) : Board(ap
         val now = frame()
         val wide = width.toFloat()
 
-        val wantY = topOf(grid.row)
-        page.y = ease(page.y, wantY)
+        val on = lines.getOrNull(grid.row)
+        val base = base
+        // Tiles and keys: only as far as it takes to see the one you're on. Posters: their row at the same height every time.
+        if (on != null && compact(on)) {
+            val a = topOf(grid.row)
+            if (a < page.want) page.want = a
+            if (a + tall(on) + 10 * u > page.want + height - base) page.want = a + tall(on) + 10 * u - (height - base)
+            if (grid.row == 0) page.want = 0f
+        } else page.want = topOf(grid.row) - (top - base)
+        page.y = ease(page.y, page.want)
         val y = page.y
+        val edge = if (compact(on)) base - 12 * u else top - 46 * u
 
         c.save()
-        c.clipRect(80 * u, top - 46 * u, wide, height.toFloat())
+        c.clipRect(80 * u, edge, wide, height.toFloat())
         var down = 0f
         lines.forEachIndexed { r, l ->
-            val ly = top + down - y
+            down += lead(r)
+            val ly = base + down - y
             down += tall(l)
-            if (ly - 46 * u > height || ly + tall(l) - 46 * u < top - 46 * u) return@forEachIndexed
+            if (ly - 46 * u > height || ly + tall(l) - 46 * u < edge) return@forEachIndexed
             if (l.kind == Kind.CALENDAR) { drawCalendar(c, ly, r == grid.row && menuAt < 0); return@forEachIndexed }
             val step = stepOf(l)
             val pw = wideOf(l)
@@ -428,7 +589,13 @@ class PosterHome(app: MainActivity, private val open: (Part) -> Unit) : Board(ap
                 val x = leftEdge + n * step - l.x
                 if (x > wide) break
                 if (x + pw < 80 * u) continue
-                if (l.kind == Kind.WIDE) wideAt(c, l.tiles[n], x, ly) else tileAt(c, l.tiles[n], x, ly)
+                val lit = r == grid.row && n == grid.column() && menuAt < 0 && !panelOpen
+                when (l.kind) {
+                    Kind.WIDE -> wideAt(c, l.tiles[n], x, ly)
+                    Kind.DOORS -> doorAt(c, l.tiles[n], x, ly, pw.toFloat())
+                    Kind.KEYS, Kind.WIDEKEYS, Kind.CHIPS -> keyAt(c, l.tiles[n], x, ly, pw.toFloat(), lit)
+                    else -> tileAt(c, l.tiles[n], x, ly)
+                }
             }
         }
         if (menuAt < 0) focusBox(c)
@@ -443,10 +610,10 @@ class PosterHome(app: MainActivity, private val open: (Part) -> Unit) : Board(ap
 
     private fun focusBox(c: Canvas) {
         val l = lines.getOrNull(grid.row) ?: return
-        if (l.tiles.isEmpty()) return
+        if (l.tiles.isEmpty() || (compact(l) && l.kind != Kind.DOORS)) return
         val x = Math.round(leftEdge + grid.column() * stepOf(l) - l.x).toFloat()
-        val ly = Math.round(top + topOf(grid.row) - page.y).toFloat()
-        ring(c, x, ly, wideOf(l).toFloat(), ph.toFloat(), 11 * u)
+        val ly = Math.round(base + topOf(grid.row) - page.y).toFloat()
+        ring(c, x, ly, wideOf(l).toFloat(), highOf(l), 11 * u)
     }
 
     private fun tileAt(c: Canvas, t: Tile, fx: Float, fy: Float) {
@@ -468,7 +635,31 @@ class PosterHome(app: MainActivity, private val open: (Part) -> Unit) : Board(ap
     }
 
     /** How far down the page a row starts. */
-    private fun topOf(row: Int): Float { var y = 0f; for (i in 0 until minOf(row, lines.size)) y += tall(lines[i]); return y }
+    private fun topOf(row: Int): Float { var y = 0f; for (i in 0..minOf(row, lines.size - 1)) { y += lead(i); if (i < row) y += tall(lines[i]) }; return y }
+
+    /** Room for a row's name, where the row before it is too close for one. */
+    private fun lead(r: Int) = if (r > 0 && lines[r].name.isNotEmpty() && compact(lines[r - 1])) 58 * u else 0f
+
+    private fun doorAt(c: Canvas, t: Tile, fx: Float, fy: Float, w: Float) {
+        val x = Math.round(fx).toFloat()
+        val y = Math.round(fy).toFloat()
+        round(c, x, y, w, 142 * u, 13 * u, RAISED)
+        icon(c, if (t.note == "folder") Icon.FOLDER else Icon.ROWS, x + 30 * u, y + 32 * u, THEME.title)
+        val said = t.nameLines ?: wrap(t.name, doorInk, w - 36 * u, 2).also { t.nameLines = it }
+        said.forEachIndexed { i, s -> c.drawText(s, x + 18 * u, y + (74 + i * 23) * u, doorInk) }
+        mono.color = THEME.dim
+        c.drawText(cut(t.facts, mono, w - 36 * u), x + 18 * u, y + 126 * u, mono)
+    }
+
+    private fun keyAt(c: Canvas, t: Tile, x: Float, y: Float, w: Float, lit: Boolean) {
+        round(c, x, y, w, 50 * u, 10 * u, if (lit) THEME.title else RAISED)
+        keyInk.color = if (lit) THEME.barText else THEME.text
+        val s = t.nameLines?.first() ?: cut(t.name, keyInk, w - 20 * u).also { t.nameLines = listOf(it) }
+        c.drawText(s, x + (w - keyInk.measureText(s)) / 2, y + 32 * u, keyInk)
+    }
+    private val doorInk = ink(19f, THEME.text, space)
+    private val keyInk = ink(18f, THEME.text, inter)
+    private val boxInk = ink(24f, THEME.text, inter)
 
     /** A billboard card: the artwork, with what it is and its name across the bottom. */
     private fun wideAt(c: Canvas, t: Tile, fx: Float, fy: Float) {
@@ -534,8 +725,27 @@ class PosterHome(app: MainActivity, private val open: (Part) -> Unit) : Board(ap
             c.drawText(if (n == 0) "Shows you follow, and films you're waiting for" else if (n == 1) "1 out" else "$n out", leftEdge, 108 * u, factsInk)
             return
         }
-        val t = lines.getOrNull(grid.row)?.tiles?.getOrNull(grid.column())
         val room = wide - leftEdge - 60 * u
+        if (part == Part.INDEX) {
+            c.drawText(cut(if (folder.isEmpty()) "Index" else Layout.parts(folder).joinToString(" › "), big, room), leftEdge, 74 * u, big)
+            c.drawText(cut(indexLine, factsInk, room), leftEdge, 106 * u, factsInk)
+            return
+        }
+        if (part == Part.SEARCH && (lines.isEmpty() || compact(lines[grid.row]))) {
+            c.drawText("Search", leftEdge, 66 * u, big)
+            val w = 912 * u
+            round(c, leftEdge, 92 * u, w, 58 * u, 12 * u, RAISED)
+            icon(c, Icon.SEARCH, leftEdge + 32 * u, 121 * u, THEME.title)
+            boxInk.color = if (typed.isEmpty()) THEME.dim else THEME.text
+            // The end of it, if it's long, with the cursor after.
+            var said = typed
+            while (boxInk.measureText(said) > w - 90 * u) said = said.drop(1)
+            c.drawText(if (typed.isEmpty()) "Film or show name" else said, leftEdge + 60 * u, 129 * u, boxInk)
+            if (typed.isNotEmpty()) { fill.color = THEME.title; val cx = leftEdge + 62 * u + boxInk.measureText(said); c.drawRect(cx, 106 * u, cx + 3 * u, 136 * u, fill) }
+            run?.let { c.drawText(cut(it.status, factsInk, room), leftEdge, 176 * u, factsInk) }
+            return
+        }
+        val t = lines.getOrNull(grid.row)?.tiles?.getOrNull(grid.column())
         if (t == null) {
             if (lines.isEmpty()) wrap(message, headInk, room, 3).forEachIndexed { i, s -> c.drawText(s, leftEdge, 90 * u + i * 32 * u, headInk) }
             return
