@@ -21,6 +21,10 @@ android {
     // The key is never in the repo: CI writes it from the GitHub secrets SIGNING_KEY (base64) and SIGNING_PASSWORD.
     val keyFile = System.getenv("SIGNING_KEY_FILE")?.let { file(it) }
     signingConfigs {
+        // Test builds: the shared key the workflow keeps, so each installs over the last.
+        System.getenv("TEST_KEY_FILE")?.let { file(it) }?.takeIf { it.isFile }?.let { key ->
+            getByName("debug") { storeFile = key; storePassword = "android"; keyAlias = "androiddebugkey"; keyPassword = "android" }
+        }
         create("fixed") {
             if (keyFile != null && keyFile.isFile) {
                 storeFile = keyFile
