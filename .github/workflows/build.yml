@@ -24,14 +24,15 @@ jobs:
       - name: Test signing key
         uses: actions/cache@v4
         with:
-          path: ~/.android/debug.keystore
-          key: experimental-test-key-v1
+          path: ~/test-key/test.jks
+          key: experimental-test-key-v2
       - name: Make the key if there isn't one
         run: |
-          mkdir -p ~/.android
-          test -s ~/.android/debug.keystore || keytool -genkeypair -keystore ~/.android/debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10950 -storetype JKS -dname "CN=Stremonino Experimental"
+          mkdir -p ~/test-key
+          test -s ~/test-key/test.jks || keytool -genkeypair -keystore ~/test-key/test.jks -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10950 -storetype JKS -dname "CN=Stremonino Experimental"
       - name: Check Android 5 API compatibility and build signed debug APK
         run: |
+          export TEST_KEY_FILE="$HOME/test-key/test.jks"
           chmod +x gradlew
           ./gradlew :core:animalsnifferMain :app:lintDebug :app:assembleDebug --no-daemon -PbuildNumber=${{ github.run_number }}
       - name: Verify independent application ID and APK signature
@@ -40,6 +41,9 @@ jobs:
           TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
           "$TOOLS/aapt" dump badging "$APK" | grep -F "package: name='app.stremiolite.experimental'"
           "$TOOLS/apksigner" verify --verbose "$APK"
+          # Signed with the shared key, or it couldn't install over the last build.
+          WANT="$(keytool -exportcert -keystore ~/test-key/test.jks -storepass android -alias androiddebugkey 2>/dev/null | sha256sum | cut -d' ' -f1)"
+          "$TOOLS/apksigner" verify --print-certs "$APK" | grep -iF "$WANT"
           cp "$APK" stremonino-classic-experimental.apk
       - uses: actions/upload-artifact@v4
         with:
