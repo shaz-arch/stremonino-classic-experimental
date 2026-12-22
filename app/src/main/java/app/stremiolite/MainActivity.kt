@@ -315,9 +315,7 @@ class MainActivity : Activity() {
     }
 
     /** A touch device that isn't a TV (phones and tablets). */
-    val isPhone: Boolean by lazy {
-        packageManager.hasSystemFeature("android.hardware.touchscreen") && !packageManager.hasSystemFeature("android.software.leanback")
-    }
+    val isPhone: Boolean = false
 
     /** Where the cursor is on the current screen. */
     fun cursor(): Int = list.selectedItemPosition
