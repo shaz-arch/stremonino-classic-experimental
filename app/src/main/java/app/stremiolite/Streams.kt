@@ -253,6 +253,9 @@ object Streams {
             return list
         }
 
+        /** The light screen has nothing lit while it's about to play: now there's something to choose. */
+        fun readyToChoose() { if (screen.board != null) screen.moveTo = screen.rows.lastIndex }
+
         lateinit var retry: () -> Boolean
         start = Runnable {
             val s = picked
@@ -271,7 +274,7 @@ object Streams {
                                 Waiting.unplayable(app, id, title)
                                 status.label += " It's back in Waiting until one plays."
                             }
-                            screen.rows = rows(); app.refresh(screen)
+                            screen.rows = rows(); readyToChoose(); app.refresh(screen)
                         } else {
                             picked = next
                             played = false
@@ -299,6 +302,7 @@ object Streams {
                 status.label = "That stream didn't start, and there's no other good one. Choose below."
                 nothingPlays = true
                 screen.rows = rows()
+                readyToChoose()
                 app.refresh(screen)
                 false
             } else {
