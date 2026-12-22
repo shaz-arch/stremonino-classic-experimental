@@ -36,7 +36,7 @@ function pull(done){
 function forget(){try{localStorage.removeItem(rememberKey);}catch(e){}}
 function remembered(){try{var v=JSON.parse(localStorage.getItem(rememberKey)||'null');if(v&&typeof v.key==='string'&&v.key&&v.expires>Date.now())return v;forget();}catch(e){}return null;}
 function remember(on){if(!on){forget();return true;}if(!key)return false;try{localStorage.setItem(rememberKey,JSON.stringify({key:key,expires:Date.now()+rememberDays*86400000}));return true;}catch(e){return false;}}
-function restore(done){var v=remembered();if(!v||key||pending)return false;key=v.key;fetchAddons(++generation,function(err,stats){if(err){disconnect();}done(err,stats);});return true;}
+function restore(done){var v=remembered();if(!v||key||pending)return false;key=v.key;fetchAddons(++generation,function(err,stats){if(err){disconnect();if(!/rejected/.test(err))try{localStorage.setItem(rememberKey,JSON.stringify(v));}catch(e){}}done(err,stats);});return true;}
 function disconnect(){forget();libraryBusy=false;generation++;pairing=false;clearTimeout(pollTimer);pollTimer=null;var x=pending;pending=null;if(x)try{x.abort();}catch(e){}key='';stats=null;window.StremoninoMedia.clearAccountAddons();if(window.StremoninoCatalogue)window.StremoninoCatalogue.clear();}
 function login(email,password,done){
  disconnect();var token=generation;

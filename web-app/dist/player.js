@@ -91,18 +91,10 @@ function shift(by){
 el('ccMinus').onclick=function(){shift(-0.5);};el('ccPlus').onclick=function(){shift(0.5);};el('ccReset').onclick=function(){shift(0);};
 el('ccSize').onclick=function(){core.cycle('scale');theme();this.textContent='CC '+core.get('scale')+'%';};
 el('skipIntro').onclick=function(){seek(core.get('skip'));};
-var SYNC='stremonino-web-autosync-v1'+(window.StremoninoSuffix||''),autoSync=false,playedHere=false;try{autoSync=localStorage.getItem(SYNC)==='1';}catch(e){}
-function keepSync(){try{if(autoSync)localStorage.setItem(SYNC,'1');else localStorage.removeItem(SYNC);}catch(e){}}
-function syncLabel(){el('autoSync').hidden=!account.state().connected;el('autoSync').textContent=autoSync?'Auto sync · On':'Auto sync · Off';}
-el('autoSync').onclick=function(){
- if(!autoSync&&this.textContent!=='Confirm auto sync'){this.textContent='Confirm auto sync';el('syncResult').textContent='Save progress and completed titles to this Stremio account when you leave the player or change episode?';return;}
- autoSync=!autoSync;keepSync();syncLabel();el('syncResult').textContent=autoSync?'On: what you watch here shows on your phone and Fire Stick.':'Automatic sync off.';
-};
-function syncExit(){
- if(!autoSync||!playedHere||!ctx||ctx.demo||!active||active.test||!account.state().connected)return;
- var h=media.localProgress(ctx);if(!h||h.nextUp||h.updated<playedHere)return;
- account.libraryChange(ctx,'progress',h,function(err){el('syncResult').textContent=err||'Progress synced.';if(mode==='source')el('providerStatus').textContent+=' · '+(err||'Progress synced');});
-}
+var playedHere=false,carry=window.StremoninoCarry;
+function syncLabel(){el('autoSync').hidden=!account.state().connected;el('autoSync').textContent='Carry on from any device · '+(carry.on()?'On':'Off');}
+el('autoSync').onclick=function(){carry.set(!carry.on());syncLabel();el('syncResult').textContent=carry.on()?'What you watch here shows in Continue watching on your phone and Fire Stick.':'What you watch here stays on this TV.';};
+function syncExit(){if(playedHere&&ctx&&!ctx.demo&&active&&!active.test)carry.left(ctx);}
 function checkpoint(complete){if(active&&!active.test&&ctx&&isFinite(video.duration)&&!hasError){if(!complete&&resumeGuard>0&&video.currentTime<resumeGuard-2)return;resumeGuard=0;media.save(ctx,video.currentTime,video.duration,complete||video.ended);lastSaved=video.currentTime;}}
 function historyChanged(){if(window.StremoninoRefreshContinue)window.StremoninoRefreshContinue();}
 function message(s){el('playerMessage').textContent=s;}
@@ -193,7 +185,7 @@ el('pairCancel').onclick=function(){account.cancelPair();clearPairUI();drawAccou
 el('accountForm').onsubmit=function(e){e.preventDefault();var email=el('accountEmail').value.trim(),password=el('accountPassword').value;if(!email||!password)return;el('accountPassword').value='';el('accountEmail').value='';el('accountLogin').disabled=true;el('accountStatus').textContent='Signing in and fetching installed add-ons…';account.login(email,password,accountResult);};
 el('rememberTV').onclick=function(){var on=!account.state().remembered;if(on&&this.textContent!=='Confirm remember TV'){this.textContent='Confirm remember TV';el('accountStatus').textContent='Only enable on a trusted TV. The session key will be saved for up to 7 days.';return;}var ok=account.remember(on);drawAccount();el('accountStatus').textContent=ok?(on?'TV remembered for 7 days.':'Remembered session removed.'):'Could not save the session.';};
 el('accountRefresh').onclick=function(){el('accountStatus').textContent='Refreshing installed add-ons…';el('accountRefresh').disabled=true;account.refresh(accountResult);};
-el('accountDisconnect').onclick=function(){autoSync=false;keepSync();el('syncResult').textContent='';account.disconnect();providerItems=[];providerSubs=[];originalItems=[];filteredItems=[];previous=null;attempts=[];el('providerStreams').textContent='';drawSettings();el('accountStatus').textContent='Disconnected. Session cleared locally.';focus(el('accountEmail'));};
+el('accountDisconnect').onclick=function(){carry.forget();el('syncResult').textContent='';account.disconnect();providerItems=[];providerSubs=[];originalItems=[];filteredItems=[];previous=null;attempts=[];el('providerStreams').textContent='';drawSettings();el('accountStatus').textContent='Disconnected. Session cleared locally.';focus(el('accountEmail'));};
 el('providerForm').onsubmit=function(e){e.preventDefault();var token=++configGeneration;el('addProvider').disabled=true;el('configStatus').textContent='Connecting…';media.add(el('providerURL').value,function(err){if(token!==configGeneration||mode!=='settings')return;el('addProvider').disabled=false;el('configStatus').textContent=err||'Provider connected for this session.';if(!err){el('providerURL').value='';drawSettings();}});};
 ['quality','audio','caption'].forEach(function(k){el(k+'Pref').onclick=function(){media.cycle(k==='caption'?'captions':k);drawSettings();};});
 el('resetLayout').onclick=function(){if(this.textContent!=='Confirm reset layout'){this.textContent='Confirm reset layout';return;}if(window.StremoninoResetLayout)window.StremoninoResetLayout();this.textContent='Reset catalogue layout';el('historyStatus').textContent='Catalogue layout reset on this TV.';};
@@ -229,7 +221,7 @@ el('playerFullscreen').onclick=fullscreen;
 el('playerNext').onclick=function(){if(!ctx||!ctx.next)return;checkpoint(false);syncExit();var next=ctx.demo&&ctx.next?media.demoContext(ctx.next):nextContext&&nextContext();if(!next)return;previous=active&&active.provider?{provider:active.provider,group:active.group,quality:active.quality}:null;chain=!!previous&&core.get('binge')==='Auto'&&(!ctx.nextReleased||ctx.nextReleased<=window.StremoninoCalendar.today());mode='switching';exitFullscreen();clearMedia();screen.hidden=true;ctx=next;if(ctx.demo)nextContext=null;showSources();};
 video.addEventListener('loadedmetadata',function(){if(mode!=='player')return;update();updateTracks();info();if(resumeAt>0){var at=resumeAt;resumeAt=0;seekTo(at);}});
 video.addEventListener('canplay',function(){if(mode!=='player')return;clearTimeout(startTimer);if(video.paused&&el('playerMessage').textContent.indexOf('does not support seeking')<0)message('Ready · press Play');updateTracks();info();update();});
-video.addEventListener('playing',function(){if(mode!=='player')return;clearTimeout(startTimer);attempts=[];playedHere=playedHere||Date.now();if(ctx&&!ctx.demo&&!active.test&&ctx.type==='series'&&core.get('follow')==='On playback'&&!window.StremoninoCalendar.has(ctx.metaId))window.StremoninoCalendar.toggle({id:ctx.metaId,name:ctx.title,type:'series'});message('');update();updateTracks();info();revealControls();});
+video.addEventListener('playing',function(){if(mode!=='player')return;clearTimeout(startTimer);attempts=[];playedHere=playedHere||Date.now();if(!active.test)carry.playing(ctx);if(ctx&&!ctx.demo&&!active.test&&ctx.type==='series'&&core.get('follow')==='On playback'&&!window.StremoninoCalendar.has(ctx.metaId))window.StremoninoCalendar.toggle({id:ctx.metaId,name:ctx.title,type:'series'});message('');update();updateTracks();info();revealControls();});
 video.addEventListener('pause',function(){if(mode!=='player')return;checkpoint(false);update();revealControls();});
 video.addEventListener('waiting',function(){if(mode==='player'&&!hasError)message('Buffering…');});
 video.addEventListener('stalled',function(){if(mode==='player'&&!hasError&&video.readyState<3)message('Waiting for data…');});

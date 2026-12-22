@@ -15,6 +15,8 @@ contains the Web adaptation. Android Modern and Classic remain separate.
 - `title.js` is Modern's title page (TitleScreen.kt), the side panel and the short message. `changes.js`
   makes each change to the account's records as the core does; `StremoninoAccount.edit` reads those
   records fresh, changes them and saves, one at a time, and sends nothing if a read looks wrong.
+- `carry.js` sends what's watched here to the account (on by default): on leaving the player, every two
+  minutes, and on opening, with retries. The account's own newer playback is never overwritten.
 - Not here yet: following a better stream (the core's stream score isn't ported), scores, new lists,
   shared lists, the profiles inside one Stremio login.
 - Left out on purpose: Taste lab, downloads, trailers.
