@@ -55,14 +55,34 @@ function mbps(x,mins){return mins>0?size(x)*8590/(mins*60):0;}
 function ceiling(v){if(v>0)save('stw-heavy',{v:Math.max(4,Math.round(v*10)/10),at:Date.now()});var h=read('stw-heavy',{});return h&&h.v>0&&Date.now()-h.at<1209600000?h.v:0;}
 /** Too much for a TV's browser to keep up with for a whole film. */
 function heavy(x,mins){var r=mbps(x,mins),c=ceiling();return r>25||c>0&&r>c;}
-/** What the picture asks of the decoder, hardest first: 'dv' Dolby Vision, 'ten' HDR and other 10-bit, 'hevc', or ''. */
-var KINDS=['dv','ten','hevc'],KINDNAMES={dv:'Dolby Vision',ten:'HDR and 10-bit',hevc:'H.265'};
-function kind(x){var t=(x.name+' '+x.desc+' '+(x.file||'')).toUpperCase();return /\bDV\b|DOLBY ?VISION|\bDOVI\b/.test(t)?'dv':/HDR|\bHLG\b|10.?BIT|\bHI10P?\b/.test(t)?'ten':/HEVC|[XH]\.?265/.test(t)?'hevc':'';}
-/** Kinds whose picture has broken up on this TV, as you told it. [k]: one more; '' forgets them all. */
-function broken(k){if(k==='')save('stw-broken',[]);var a=read('stw-broken',[]);a=Array.isArray(a)?a.filter(function(n){return KINDS.indexOf(n)>=0;}):[];if(k&&KINDS.indexOf(k)>=0&&a.indexOf(k)<0){a.push(k);save('stw-broken',a);}return a;}
-/** This stream is one of those kinds, or a harder one. */
-function breaks(x){var k=KINDS.indexOf(kind(x));return k>=0&&broken().some(function(b){return k<=KINDS.indexOf(b);});}
-function brokenNames(){return broken().map(function(k){return KINDNAMES[k];}).join(', ');}
+/**
+ * What the picture asks of the decoder. A type is found in a release's words, easiest first; one that breaks up
+ * rules out the harder ones after it in its family unless they've been seen to work. Another type is another line
+ * here, and a clip for it in check.js.
+ */
+var TYPES=[
+ {k:'hevc',family:'h265',words:/HEVC|[XH]\.?265/,doubt:1,name:'H.265'},
+ {k:'ten',family:'h265',words:/10.?BIT|\bHI10P?\b/,doubt:3,name:'H.265 10-bit'},
+ {k:'hdr',family:'h265',words:/HDR|\bHLG\b/,doubt:5,name:'HDR'},
+ {k:'dv',family:'h265',words:/\bDV\b|DOLBY ?VISION|\bDOVI\b/,doubt:12,name:'Dolby Vision'},
+ {k:'av1',family:'av1',words:/\bAV1\b/,doubt:3,name:'AV1'}
+];
+function words(x){return (x.name+' '+x.desc+' '+(x.file||'')).toUpperCase();}
+function kind(x){var t=words(x),k='';TYPES.forEach(function(y){if(y.words.test(t))k=y.k;});return k;}
+function typeKey(x){var k=kind(x);return k?k+(x.quality>1080?'-4k':''):'';}
+/** What this TV has been seen to do with each type: {hevc:'yes','dv':'no',...}, from the picture test or from you while watching. */
+function video(v){if(v)save('stw-video',v);var r=read('stw-video',{});return r&&typeof r==='object'&&!Array.isArray(r)?r:{};}
+/** 'yes', 'no' or '' (not known) for a type, by its own result or an easier one's. */
+function verdict(key,from){
+ var r=from||video(),k=key.replace('-4k',''),big=k!==key,own=r[key],me=TYPES.filter(function(y){return y.k===k;})[0],no=false;if(own==='yes'||own==='no')return own;if(!me)return '';
+ TYPES.some(function(y){if(y.family===me.family&&(r[y.k]==='no'||big&&r[y.k+'-4k']==='no'))no=true;return y===me;});return no?'no':'';
+}
+/** The same for a stream. Dolby Vision with no HDR underneath is a harder sort than the test's, so a pass doesn't cover it. */
+function sees(x){var k=typeKey(x),v=k?verdict(k):'';return v==='yes'&&/^dv/.test(k)&&!/HDR/.test(words(x))?'':v;}
+function breaks(x){return sees(x)==='no';}
+/** It broke up while you watched: that type is avoided from now on. */
+function report(x){var k=typeKey(x),r=video();if(!k)return;r[k]='no';video(r);}
+function doubt(x){var k=kind(x),v=k?sees(x):'yes';return v==='yes'?0:v==='no'?40:TYPES.filter(function(y){return y.k===k;})[0].doubt;}
 /** Marked down for its weight: from 15 Mb/s gently, past what the TV has managed hard. */
 function weight(x,mins){
  var r=mbps(x,mins),gb=size(x),c=ceiling(),n=0;if(!r)return x.quality>1080?6:/REMUX/i.test(x.name+' '+x.desc+' '+(x.file||''))?8:0;
@@ -76,8 +96,8 @@ function rank(items,prior,mins){
  if(!x.url||seen[x.url]||get('limit')&&x.quality>get('limit')||get('size')&&gb>get('size'))return null;
  seen[x.url]=true;
  if(fav.some(function(g){return label.indexOf(g)>=0;}))score+=25;
- var k=kind(x);if(prior&&prior.provider===x.provider&&!heavy(x,mins)&&k!=='dv'&&!breaks(x)){score+=5;if(x.quality&&x.quality===prior.quality)score+=14;if(prior.group&&prior.group===x.group)score+=50;}
- if(/\b(cam|camrip|hdcam|telesync|hdts)\b/.test(label))score-=40;if(silent(x))score-=18;if(blind(x))score-=30;score-=weight(x,mins)+({dv:12,ten:5,hevc:1}[k]||0);if(breaks(x))score-=40;
+ if(prior&&prior.provider===x.provider&&!heavy(x,mins)&&doubt(x)<10){score+=5;if(x.quality&&x.quality===prior.quality)score+=14;if(prior.group&&prior.group===x.group)score+=50;}
+ if(/\b(cam|camrip|hdcam|telesync|hdts)\b/.test(label))score-=40;if(silent(x))score-=18;if(blind(x)&&sees(x)!=='yes')score-=30;score-=weight(x,mins)+doubt(x);
  return {x:x,score:score,i:i};
  }).filter(Boolean).sort(function(a,b){return b.score-a.score||a.i-b.i;}).map(function(a){return a.x;});
 }
@@ -103,5 +123,5 @@ function applyCode(raw){
  if(!portable.every(function(k,i){var value=options[k][Number(s.charAt(i+2))];if(value===undefined)return false;next[k]=value;return true;}))return false;
  if(!save('stw-options'+suffix,next))return false;prefs=next;return true;
 }
-window.StremoninoCore={kind:kind,broken:broken,breaks:breaks,brokenNames:brokenNames,minutes:minutes,mbps:mbps,ceiling:ceiling,heavy:heavy,marks:marks,mark:mark,unmark:unmark,code:code,applyCode:applyCode,profile:profile,slot:slot,select:select,rename:rename,get:get,set:set,step:step,release:release,out:out,silent:silent,blind:blind,summary:summary,language:language,cycle:cycle,groups:groups,list:list,has:has,toggle:toggle,size:size,rank:rank,matches:matches,languages:Object.keys(languages)};
+window.StremoninoCore={types:TYPES,kind:kind,typeKey:typeKey,video:video,verdict:verdict,sees:sees,breaks:breaks,report:report,minutes:minutes,mbps:mbps,ceiling:ceiling,heavy:heavy,marks:marks,mark:mark,unmark:unmark,code:code,applyCode:applyCode,profile:profile,slot:slot,select:select,rename:rename,get:get,set:set,step:step,release:release,out:out,silent:silent,blind:blind,summary:summary,language:language,cycle:cycle,groups:groups,list:list,has:has,toggle:toggle,size:size,rank:rank,matches:matches,languages:Object.keys(languages)};
 }());

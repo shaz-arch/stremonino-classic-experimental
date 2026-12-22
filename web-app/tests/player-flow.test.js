@@ -66,9 +66,13 @@ p.open(long,null,null,true);playing(900,10800);run(20);const at=v.currentTime,sr
 playing(v.currentTime,10800);run(80);wait(26000);assert.equal(v.loads,n+2);assert.equal(v.src,src);leave();m.resolve=keep;}
 // Dolby Vision gives way to a plain copy, even one played before; a scrambled picture is said once and that kind is avoided.
 {const F=(n,q,gb)=>({url:n,name:q+'p '+n,desc:gb+' GB',quality:q,provider:'x',group:n}),dv=F('DV HDR HEVC BluRay',1080,7.5),hdr=F('HDR HEVC',1080,7),hevc=F('x265',1080,5),avc=F('H.264 WEB-DL',1080,6),sd=F('x264',720,3),all=[dv,hdr,hevc,avc,sd];
-c.ceiling(60);assert.deepEqual(all.map(c.kind),['dv','ten','hevc','','']);assert.equal(c.rank(all,null,128)[0].url,avc.url);assert.equal(c.rank([dv,avc],{provider:'x',group:dv.group,quality:1080},128)[0].url,avc.url);assert.equal(c.rank([dv,sd],null,128)[0].url,sd.url);
+c.ceiling(60);assert.deepEqual(all.map(c.kind),['dv','hdr','hevc','','']);assert.equal(c.rank(all,null,128)[0].url,avc.url);assert.equal(c.rank([dv,avc],{provider:'x',group:dv.group,quality:1080},128)[0].url,avc.url);assert.equal(c.rank([dv,sd],null,128)[0].url,sd.url);
 m.clear();const keep=m.resolve;m.resolve=(ctx,done)=>{done({streams:[dv,hdr],subtitles:[],errors:[],matched:1,unsupported:0,count:1});return ()=>{};};
 const f2={...film,id:'tt777',metaId:'tt777',minutes:128};p.open(f2,null,null,true);assert.equal(v.src,hdr.url);playing(166,7675);press(40);press(40);const row=el('pPanel').children.find(x=>x.children&&x.children.some(y=>/broken up/.test(y.textContent)));assert(row);row.onclick();
-assert.equal(v.src,dv.url);assert.deepEqual([...c.broken()],['ten']);v.currentTime=0;v.fire('loadedmetadata');assert(Math.abs(v.currentTime-166)<2);leave();
-assert(c.breaks(dv)&&c.breaks(hdr)&&!c.breaks(hevc)&&!c.breaks(avc));assert.equal(c.brokenNames(),'HDR and 10-bit');c.broken('');assert(!c.breaks(dv));m.resolve=keep;}
+assert.equal(v.src,dv.url);assert.equal(c.video().hdr,'no');v.currentTime=0;v.fire('loadedmetadata');assert(Math.abs(v.currentTime-166)<2);leave();
+assert(c.breaks(dv)&&c.breaks(hdr)&&!c.breaks(hevc)&&!c.breaks(avc));
+// The picture test's answers: a pass lifts the doubt, a fail covers the harder ones, 4K stands on its own.
+c.video({hevc:'yes',ten:'yes',hdr:'yes',dv:'yes','hevc-4k':'yes','hdr-4k':'no'});assert.equal(c.verdict('dv-4k'),'no');assert.equal(c.verdict('ten-4k'),'');assert(!c.breaks(dv));assert.equal(c.rank([dv,sd],null,128)[0].url,dv.url);assert.equal(c.sees(F('DV HEVC',1080,7)),'');
+assert(c.breaks(F('HDR HEVC big',2160,20)));assert.equal(c.rank([F('HDR HEVC big',2160,14),avc],null,128)[0].url,avc.url);assert.equal(c.rank([F('HEVC big',2160,14),avc],null,128)[0].quality,2160);
+assert.equal(c.kind(F('AV1 HDR 10bit',1080,4)),'av1');c.video({hevc:'no'});assert(c.breaks(hdr)&&c.breaks(dv)&&!c.breaks(avc)&&!c.breaks(F('AV1',1080,4)));c.video({});assert(!c.breaks(dv));m.resolve=keep;}
 console.log('keeping up: ok');

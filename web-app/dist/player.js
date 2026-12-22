@@ -68,7 +68,7 @@ function drawStreams(text){
  if(names.length>1)[''].concat(names).forEach(function(n){var b=stop(make('button','bchip'+(n===only?' on':''),n||'All'),'p:'+n);b.onclick=function(){only=n;drawStreams();};bar.appendChild(b);});bar.hidden=names.length<2;
  function row(x,left){
   var b=stop(make('button','s-row'+(x===best&&!left?' best':'')+(left||failed[x.url]?' out':'')),x.url);if(active&&active.url===x.url&&ui)b.appendChild(make('span','bp-badge','PLAYING NOW'));else if(x===best&&!left)b.appendChild(make('span','bp-badge loud','PLAY BEST\'S PICK'));
-  b.appendChild(make('strong','',core.summary(x)));b.appendChild(make('span','',failed[x.url]?'wouldn\'t play: '+why[x.url]:left?'left out: '+core.out(x):[core.blind(x)?'this browser may not play it':'',core.silent(x)?'may have no sound here':'',core.breaks(x)?'this kind broke up here before':core.kind(x)==='dv'?'Dolby Vision may break up here':'',core.heavy(x,mins())?'heavy for this TV ('+Math.round(core.mbps(x,mins()))+' Mb/s)':'',x.provider,(x.name+' '+x.desc).replace(/\s+/g,' ')].filter(Boolean).join(' · ')));b.onclick=function(){tries=0;chain=false;start(x);};list.appendChild(b);
+  b.appendChild(make('strong','',core.summary(x)));b.appendChild(make('span','',failed[x.url]?'wouldn\'t play: '+why[x.url]:left?'left out: '+core.out(x):[core.blind(x)&&core.sees(x)!=='yes'?'this browser may not play it':'',core.silent(x)?'may have no sound here':'',core.breaks(x)?'this kind broke up here before':core.kind(x)==='dv'&&core.sees(x)!=='yes'?'Dolby Vision may break up here':'',core.heavy(x,mins())?'heavy for this TV ('+Math.round(core.mbps(x,mins()))+' Mb/s)':'',x.provider,(x.name+' '+x.desc).replace(/\s+/g,' ')].filter(Boolean).join(' · ')));b.onclick=function(){tries=0;chain=false;start(x);};list.appendChild(b);
  }
  function mine(x){return !only||x.provider===only;}order.filter(mine).forEach(function(x){row(x,false);});out=out.filter(mine);if(out.length){list.appendChild(make('h3','','Left out'));out.forEach(function(x){row(x,true);});}
  if(r&&r.finished){var again=stop(make('button','s-row small'),'again');again.appendChild(make('strong','','Look again'));again.onclick=function(){if(ui)return;stops=[];look();};if(!ui)list.appendChild(again);else stops.pop();}
@@ -170,7 +170,7 @@ function lighter(){
 }
 /** The picture is scrambled. The TV reports nothing wrong, so you say: that kind of video is avoided from now on, and another plays from here. */
 function scrambled(){
- var k=core.kind(active);if(k)core.broken(k);failed[active.url]=true;why[active.url]='the picture broke up';var x=ranked()[0];
+ core.report(active);failed[active.url]=true;why[active.url]='the picture broke up';var x=ranked()[0];
  if(!x){note('there isn\'t another copy to try');return;}start(x);note('another copy, from where you were');
 }
 function lighten(){var r=core.mbps(active,mins());if(r)core.ceiling(r*0.8);var x=lighter();if(!x)return false;start(x);note('a lighter copy, from where you were');return true;}
