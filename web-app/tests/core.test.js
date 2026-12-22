@@ -4,7 +4,7 @@ let storage={};
 function boot(){
  const ctx={window:{},localStorage:{getItem:k=>storage[k]||null,setItem:(k,v)=>storage[k]=v,removeItem:k=>delete storage[k]}};
  vm.createContext(ctx);
- for(const name of ['core','personal','media','calendar','layout','account'])vm.runInContext(fs.readFileSync('dist/'+name+'.js','utf8'),ctx);
+ for(const name of ['core','personal','media','calendar','account'])vm.runInContext(fs.readFileSync('dist/'+name+'.js','utf8'),ctx);
  return ctx.window;
 }
 const w=boot(),c=w.StremoninoCore;

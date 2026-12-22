@@ -103,6 +103,10 @@ function read(local,now){
  var next=entries('stremiolite:next').filter(function(e){if(e.id.indexOf(':')>=0){var p=e.id.split(':'),show=map[p.slice(0,-2).join(':')];return !(show&&show.videoId===e.id&&show.offset>1);}return !cont[e.id]&&!seen[e.id];});
  var lined=Object.create(null);next.forEach(function(e){lined[e.id]=true;});
  var waits=Object.create(null);waiting.forEach(function(e){waits[e.id]=e;});
+ // Each title's one mark, the first that applies (Marks.kt).
+ var marks=Object.create(null),decide=Object.create(null);entries('stremiolite:basket').forEach(function(e){decide[e.id]=true;});
+ function mark(id){if(marks[id])return;var w=waits[id],i=map[id];marks[id]=seen[id]?'watched':cont[id]?'continue':lined[id]?'next':w&&w.ready>0?'ready':w&&w.better?'better':w?'waiting':decide[id]?'checkout':i&&i.inLibrary?'favourite':'';}
+ Object.keys(map).concat(Object.keys(waits),Object.keys(lined),Object.keys(decide)).forEach(mark);
  /** What Waiting says comes first, unless it has since found one (NextStatus.effective). */
  function effective(id){if(id.indexOf(':')>=0)return {group:'READY',detail:'new episode'};var s=st[id],w=waits[id];if(!w)return s||null;if(w.ready>0)return {group:'READY',detail:w.better?'better version found':'ready'};if(s&&s.group==='SOON')return s;if(w.better&&s&&s.group==='READY')return {group:'READY',detail:'ready · watching for better'};return {group:'WAITING',detail:w.better?'waiting for a better version':'no streams yet'};}
  var out={};
@@ -141,7 +145,7 @@ function read(local,now){
  // The playlists (On repeat, My thing, Big night); a title's playlist is kept in the year field.
  var tiers=entries('stremiolite:tiers');out.PLAYLISTS=[['staple','On repeat'],['speciality','My thing'],['main','Big night'],['taster','To try']].map(function(t){return {key:'t:'+t[0],name:t[1],hours:'',now:false,items:tiers.filter(function(e){return e.year===t[0];}).reverse().map(function(e){return item(e.id,e.type,e.name,'','',e.id);})};}).filter(function(l){return l.items.length;});
  var pins=Object.create(null);out.PINNED.forEach(function(i){pins[i.titleId]=true;});
- return {folders:out,pins:pins,calendar:calendar(follow,out.STREAMS,now),follow:follow,posters:function(id){return map[id]?map[id].poster:'';}};
+ return {folders:out,pins:pins,marks:marks,calendar:calendar(follow,out.STREAMS,now),follow:follow,posters:function(id){return map[id]?map[id].poster:'';}};
 }
 /** What comes out on each day ("yyyy-mm-dd" to titles). */
 function calendar(follow,films,now){
@@ -154,6 +158,8 @@ function calendar(follow,films,now){
 function billboard(f){
  var out=[],seen=Object.create(null);[['CONTINUE','CONTINUE WATCHING'],['NEXT','NEXT WATCH'],['READY','READY TO WATCH'],['WAITING','COMING BACK'],['CHECKOUT','IN CHECKOUT']].forEach(function(p){var i=f[p[0]][0];if(i&&!seen[i.titleId]){seen[i.titleId]=true;out.push({label:p[1],item:i});}});return out;
 }
+/** The shared settings the rows need, and only those (the record holds private keys too). */
+function settings(){var s=body('stremiolite:settings')||{};return {layout:typeof s.layout==='string'?s.layout:'',hidden:Array.isArray(s.hiddenRows)?s.hiddenRows:[],hideWatched:s.hideWatched===true};}
 /** Each folder's status, as Modern words it. */
 function status(k,f){
  var a=f[k]||[],n=a.length;function plural(c,w){return c+' '+w+(c===1?'':'s');}function count(fn){return a.filter(fn).length;}
@@ -164,5 +170,5 @@ function status(k,f){
  if(k==='CHECKOUT'){var ok=count(function(i){return i.plays;}),known=count(function(i){return i.known;});return [ok?ok+' play now':'',known-ok?(known-ok)+' to wait for':'',n-known?(n-known)+' not checked lately':''].filter(Boolean).join(' · ');}
  return plural(n,'title');
 }
-window.StremoninoQueue={set:set,absorb:absorb,known:known,title:title,left:left,clock:clock,update:update,clear:clear,ready:function(){return ready;},version:function(){return version;},read:read,billboard:billboard,status:status,keepShow:keepShow,showDates:showDates,dayKey:dayKey,dayName:dayName};
+window.StremoninoQueue={settings:settings,set:set,absorb:absorb,known:known,title:title,left:left,clock:clock,update:update,clear:clear,ready:function(){return ready;},version:function(){return version;},read:read,billboard:billboard,status:status,keepShow:keepShow,showDates:showDates,dayKey:dayKey,dayName:dayName};
 }());

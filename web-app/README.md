@@ -262,3 +262,10 @@ duplicates, unknown dates, following persistence and taste modes. Desktop previe
 confirmed following Dexter: Resurrection, live metadata for two upcoming episodes,
 opening the correct S2E10 preview, and For you controls; physical VIDAA test pending.
 Original Android repositories unchanged.
+
+## Web 3.3: Browse, Index and Search
+
+- `rows.js` files every row by the shared core's rules (`Folders`, `Layout`, `BrowsePicks`), using the arrangement and hidden rows in the account's settings record. It is read only: rows are arranged on the phone or stick. `picks.js` is made from the shared catalogue by `tools/picks.py`; run it again when `stremonino-catalogue.json` changes.
+- `browse.js` draws Browse, the Index and Search. Rows are built only while they're near the remote. `kit.js` holds the pieces it shares with the Basket.
+- `tests/rows.fixture.json` holds answers produced by the shared Kotlin core, which the TV must match.
+- Left out: rows made by the Taste lab (For you, Your groups, Your profile), Ask AI, and arranging rows from the TV.
