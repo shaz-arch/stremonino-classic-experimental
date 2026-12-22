@@ -159,10 +159,12 @@ class PosterHome(private val app: MainActivity, private val open: (Part) -> Unit
 
     private fun watching(): List<Tile> = History.continueWatching(app).filter { KidsGuard.allows(app, it.id) }.take(MOST).map { i ->
         val ep = i.label.substringBefore(' ')
-        val left = if (i.duration > 0) History.clock((i.duration - i.position).coerceAtLeast(0)) + " left" else ""
+        val left = if (i.duration > 0) ((i.duration - i.position).coerceAtLeast(0) / 60_000).let { if (it >= 60) "${it / 60}h ${it % 60}m left" else "${it}m left" } else ""
         val note = if (i.upNext) "next: $ep" else listOf(ep.takeIf { it.isNotEmpty() && i.type != "movie" }, left.ifEmpty { null }).filterNotNull().joinToString(" · ")
+        // On the poster: the episode (the bar shows how far), or the time left of a film.
+        val short = if (i.upNext) note else if (i.type != "movie" && ep.isNotEmpty()) ep else left
         Tile(i.id, i.name, listOf(if (i.type == "movie") "Film" else "Show", note).filter { it.isNotEmpty() }.joinToString("  ·  "), "",
-            PosterLinks.small("", i.id), note, if (i.duration > 0 && !i.upNext) i.position.toFloat() / i.duration else 0f, null) {
+            PosterLinks.small("", i.id), short, if (i.duration > 0 && !i.upNext) i.position.toFloat() / i.duration else 0f, null) {
             Details.screenFor(app, i.id, i.type, i.name, i.year)?.let { app.push(it) } ?: app.toast("Your add-ons are still loading. Try again in a moment.")
         }
     }
@@ -198,7 +200,7 @@ class PosterHome(private val app: MainActivity, private val open: (Part) -> Unit
         invalidate()
     }
 
-    fun shown() { smooth.drawn(System.currentTimeMillis(), false); settle() }
+    fun shown() { smooth.pause(); slidesNow = slides(app); settle() }
     fun close() = posters.close()
 
     // ---- the remote ----------------------------------------------------------------------------
@@ -218,7 +220,7 @@ class PosterHome(private val app: MainActivity, private val open: (Part) -> Unit
             return true
         }
         if (!down) return true
-        smooth.pressed(System.currentTimeMillis())
+        if (name != KeyEvent.KEYCODE_DPAD_CENTER && name != KeyEvent.KEYCODE_ENTER) smooth.pressed(System.currentTimeMillis())
         if (menuAt >= 0) menuKey(name, event.repeatCount) else gridKey(name, event.repeatCount)
         invalidate()
         return true
@@ -330,7 +332,6 @@ class PosterHome(private val app: MainActivity, private val open: (Part) -> Unit
     }
 
     private var slidesNow = slides(app)
-    override fun onVisibilityChanged(v: View, visibility: Int) { super.onVisibilityChanged(v, visibility); if (visibility == VISIBLE) slidesNow = slides(app) }
 
     private fun focusBox(c: Canvas) {
         val l = lines.getOrNull(grid.row) ?: return
