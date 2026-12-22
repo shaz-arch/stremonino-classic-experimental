@@ -23,12 +23,17 @@ import java.net.URL
 class Posters(private val context: Context, private val w: Int, private val h: Int, private val ground: Int, private val ready: () -> Unit) {
     private val main = Handler(Looper.getMainLooper())
     private val heap = (context.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager).memoryClass
-    private val room = (heap / 8).coerceIn(6, 20) * 1024 * 1024
+    private val room = (heap / 6).coerceIn(6, 24) * 1024 * 1024
     private val kept = object : LruCache<String, Bitmap>(room) { override fun sizeOf(k: String, v: Bitmap) = v.byteCount }
     private val dir = File(context.cacheDir, "posters-$w").apply { mkdirs() }
 
     private val lock = Object()
     private var waiting: List<String> = emptyList()
+    /** Wanted later: saved to the disk while there's nothing better to do, one at a time. */
+    private var spare: List<String> = emptyList()
+    private var sparing = false
+    /** The full-size link for a smaller one, for when a source has no smaller copy. */
+    private val full = java.util.concurrent.ConcurrentHashMap<String, String>()
     private val busy = HashSet<String>()
     private val failed = HashMap<String, Long>()
     @Volatile private var closed = false
@@ -48,6 +53,12 @@ class Posters(private val context: Context, private val w: Int, private val h: I
 
     fun get(url: String): Bitmap? = if (url.isEmpty()) null else kept.get(url)
 
+    /** The small link for a poster (what to pass to [get] and [want]). */
+    fun link(url: String, id: String): String = PosterLinks.small(url, id).also { if (url.isNotEmpty() && it != url) full[it] = url }
+
+    /** Posters likely to be wanted soon: put on the disk in the background. */
+    fun later(urls: List<String>) = synchronized(lock) { if (!resting && !closed) { spare = urls; lock.notifyAll() } }
+
     /** The posters worth having now, most wanted first; anything asked for before and not here is forgotten. */
     fun want(urls: List<String>) {
         if (closed) return
@@ -56,11 +67,11 @@ class Posters(private val context: Context, private val w: Int, private val h: I
             waiting = urls.filter { it.isNotEmpty() && kept.get(it) == null }
             lock.notifyAll()
         }
-        if (workers.isEmpty()) workers = (1..2).map { n -> Thread({ work() }, "poster-$n").apply { isDaemon = true; start() } }
+        if (workers.isEmpty()) workers = (1..4).map { n -> Thread({ work() }, "poster-$n").apply { isDaemon = true; start() } }
     }
 
     /** Lets every picture go (the player needs the memory); they come back quickly from the disk. */
-    fun rest() { synchronized(lock) { resting = true; waiting = emptyList() }; kept.evictAll() }
+    fun rest() { synchronized(lock) { resting = true; waiting = emptyList(); spare = emptyList() }; kept.evictAll() }
 
     fun close() { closed = true; synchronized(lock) { waiting = emptyList(); lock.notifyAll() }; kept.evictAll() }
 
@@ -69,6 +80,12 @@ class Posters(private val context: Context, private val w: Int, private val h: I
             val now = System.currentTimeMillis()
             val u = waiting.firstOrNull { it !in busy && kept.get(it) == null && now - (failed[it] ?: 0L) > 60_000 }
             if (u != null) { busy += u; return u }
+            if (!sparing && spare.isNotEmpty()) {
+                val s = spare.first()
+                spare = spare.drop(1)
+                if (s.isNotEmpty() && s !in busy && kept.get(s) == null) { sparing = true; busy += s; return SPARE + s }
+                continue
+            }
             lock.wait()
         }
         null
@@ -79,7 +96,13 @@ class Posters(private val context: Context, private val w: Int, private val h: I
         android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
         tidy()
         while (true) {
-            val url = next() ?: return
+            var url = next() ?: return
+            if (url.startsWith(SPARE)) {
+                url = url.removePrefix(SPARE)
+                try { if (!File(dir, name(url)).isFile) load(url) } catch (e: Throwable) { }
+                synchronized(lock) { busy -= url; sparing = false; lock.notifyAll() }
+                continue
+            }
             val b = try { load(url) } catch (e: Throwable) { null }   // an OutOfMemoryError too: go without
             synchronized(lock) {
                 busy -= url
@@ -102,7 +125,7 @@ class Posters(private val context: Context, private val w: Int, private val h: I
             }
         }
         var t = System.currentTimeMillis()
-        val bytes = download(url) ?: return null
+        val bytes = (download(url) ?: full[url]?.let { download(it) }) ?: return null
         synchronized(lock) { fetched++; fetchMs += System.currentTimeMillis() - t; fetchedBytes += bytes.size }
         t = System.currentTimeMillis()
         val b = fit(bytes) ?: return null
@@ -174,5 +197,5 @@ class Posters(private val context: Context, private val w: Int, private val h: I
         Unit
     }
 
-    private companion object { const val MOST = 3 * 1024 * 1024 }
+    private companion object { const val MOST = 3 * 1024 * 1024; const val SPARE = "later:" }
 }

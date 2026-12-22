@@ -33,6 +33,9 @@ class PosterHome(private val app: MainActivity, private val open: (Part) -> Unit
         var tiles: List<Tile> = emptyList()
         var state = 0            // 0 not asked, 1 loading, 2 here, 3 failed
         var failedAt = 0L
+        var at = 0L              // when its titles were fetched
+        var ids: List<String> = emptyList()
+        var refreshing = false
         var x = -1f              // where the row has slid to
     }
 
@@ -41,7 +44,7 @@ class PosterHome(private val app: MainActivity, private val open: (Part) -> Unit
         /** It's drawn for a remote; a phone has Modern. */
         fun onTv(c: Context) = c.packageManager.run { hasSystemFeature("android.software.leanback") || !hasSystemFeature("android.hardware.touchscreen") }
         fun set(c: Context, on: Boolean) = Profiles.prefsFor(c, "settings").edit().putBoolean("posterHome", on).apply()
-        fun slides(c: Context) = Profiles.prefsFor(c, "settings").getBoolean("posterSlide", true)
+        fun slides(c: Context) = Profiles.prefsFor(c, "settings").getBoolean("posterSlide", false)
         fun setSlides(c: Context, on: Boolean) = Profiles.prefsFor(c, "settings").edit().putBoolean("posterSlide", on).apply()
 
         /** Modern's colours, for Classic's own screens too while this look is on. */
@@ -165,32 +168,76 @@ class PosterHome(private val app: MainActivity, private val open: (Part) -> Unit
         // On the poster: the episode (the bar shows how far), or the time left of a film.
         val short = if (i.upNext) note else if (i.type != "movie" && ep.isNotEmpty()) ep else left
         Tile(i.id, i.name, listOf(if (i.type == "movie") "Film" else "Show", note).filter { it.isNotEmpty() }.joinToString("  ·  "), "",
-            PosterLinks.small("", i.id), short, if (i.duration > 0 && !i.upNext) i.position.toFloat() / i.duration else 0f, null) {
+            posters.link("", i.id), short, if (i.duration > 0 && !i.upNext) i.position.toFloat() / i.duration else 0f, null) {
             Details.screenFor(app, i.id, i.type, i.name, i.year)?.let { app.push(it) } ?: app.toast("Your add-ons are still loading. Try again in a moment.")
         }
     }
 
+    private fun file(e: Folders.Entry) = java.io.File(java.io.File(app.cacheDir, "poster-rows").apply { mkdirs() },
+        java.security.MessageDigest.getInstance("MD5").digest(CataloguePages.url(e.addon, e.catalog, 0).toByteArray()).joinToString("") { "%02x".format(it) })
+
+    /** What was there last time straight away; then a fresh copy, if that one's getting old. */
     private fun load(l: Line) {
         val e = l.entry ?: return
-        if (l.state == 1 || l.state == 2 || (l.state == 3 && System.currentTimeMillis() - l.failedAt < 30_000)) return
-        l.state = 1
-        Net.async({ CataloguePages.page(e.addon, e.catalog, 0) }) { r ->
-            r.onFailure { l.state = 3; l.failedAt = System.currentTimeMillis() }
-            r.onSuccess { page ->
-                val hide = Settings.hideWatched(app)
-                val seen = HashSet<String>()
-                l.tiles = page.filter { seen.add(it.type + it.id) && !(hide && marks[it.id] == Marks.WATCHED) && KidsGuard.allows(app, it.id) }.take(MOST).map { m -> tile(e, m) } +
-                    Tile("", "See all", e.name, "Opens the whole row as a list.", "", basket = null) { app.push(Catalogs.screen(app, e.addon, e.catalog, e.name)) }
-                l.state = 2
+        when (l.state) {
+            0 -> {
+                l.state = 1
+                Net.async({ file(e).takeIf { it.isFile }?.readText()?.let { PosterRows.read(it) } }) { r ->
+                    r.getOrNull()?.let { (list, at) -> fill(l, e, list, at) }
+                    refresh(l, e)
+                }
             }
-            grid.sizes = lines.map { it.tiles.size }
+            2 -> refresh(l, e)
+            3 -> if (System.currentTimeMillis() - l.failedAt > 30_000) { l.state = 1; refresh(l, e) }
+        }
+    }
+
+    private fun refresh(l: Line, e: Folders.Entry) {
+        val now = System.currentTimeMillis()
+        // Your own lists change as you add to them; the rest change once a day or so.
+        val good = if (CataloguePages.isPersonal(e.catalog)) 2 * 60_000L else 60 * 60_000L
+        if (l.refreshing || (l.state == 2 && now - l.at in 0 until good) || now - l.failedAt < 30_000) return
+        l.refreshing = true
+        Net.async({
+            CataloguePages.page(e.addon, e.catalog, 0).also { page ->
+                if (page.isNotEmpty()) runCatching { file(e).writeText(PosterRows.write(page.distinctBy { it.type + it.id }.take(MOST * 2), System.currentTimeMillis())) }
+            }
+        }) { r ->
+            l.refreshing = false
+            r.onFailure { l.failedAt = System.currentTimeMillis(); if (l.state != 2) l.state = 3 }
+            r.onSuccess { page -> fill(l, e, page, System.currentTimeMillis()) }
             settle()
         }
     }
 
+    private fun fill(l: Line, e: Folders.Entry, page: List<Meta>, at: Long) {
+        l.at = at
+        val hide = Settings.hideWatched(app)
+        val seen = HashSet<String>()
+        val list = page.filter { seen.add(it.type + it.id) && !(hide && marks[it.id] == Marks.WATCHED) && KidsGuard.allows(app, it.id) }.take(MOST)
+        val ids = list.map { it.id }
+        // The same titles as are showing: nothing to redraw.
+        if (l.state != 2 || ids != l.ids) {
+            l.ids = ids
+            l.tiles = list.map { m -> tile(e, m) } +
+                Tile("", "See all", e.name, "Opens the whole row as a list.", "", basket = null) { app.push(Catalogs.screen(app, e.addon, e.catalog, e.name)) }
+            l.state = 2
+        }
+        grid.sizes = lines.map { it.tiles.size }
+        settle()
+    }
+
+    /** Left alone for a moment: the next row not loaded yet, then the rows' first posters onto the disk. */
+    private val ahead = Runnable {
+        if (!isShown || lines.any { it.state == 1 || it.refreshing }) return@Runnable
+        val next = (lines.drop(grid.row) + lines.take(grid.row)).firstOrNull { it.state == 0 }
+        if (next != null) load(next) else if (!warmed) { warmed = true; posters.later(lines.flatMap { l -> l.tiles.take(8).map { it.poster } }.distinct()) }
+    }
+    private var warmed = false
+
     private fun tile(e: Folders.Entry, m: Meta) = Tile(m.id, m.name,
         listOf(m.year, if (m.rating.isNotBlank()) "★ " + m.rating else "", m.runtime, m.genres.take(3).joinToString(", ")).filter { it.isNotBlank() }.joinToString("  ·  "),
-        m.description.take(240), PosterLinks.small(m.poster, m.id),
+        m.description.take(240), posters.link(m.poster, m.id),
         basket = { BasketList.toggle(app, m.id, m.type, m.name, m.year); marks = History.marks(app); invalidate() },
     ) { app.push(Details.screen(app, e.addon, m)) }
 
@@ -198,11 +245,13 @@ class PosterHome(private val app: MainActivity, private val open: (Part) -> Unit
     private fun settle() {
         grid.near().forEach { load(lines[it]) }
         posters.want(grid.wanted().mapNotNull { (r, c) -> lines[r].tiles.getOrNull(c)?.poster }.distinct())
+        removeCallbacks(ahead)
+        postDelayed(ahead, 1_200)
         invalidate()
     }
 
-    fun shown() { smooth.pause(); slidesNow = slides(app); settle() }
-    fun close() = posters.close()
+    fun shown() { smooth.pause(); warmed = false; slidesNow = slides(app); settle() }
+    fun close() { removeCallbacks(ahead); posters.close() }
 
     // ---- the remote ----------------------------------------------------------------------------
 
