@@ -9,8 +9,8 @@ adb shell settings put secure immersive_mode_confirmations confirmed
 adb logcat -c
 adb shell am start -W -n $P/app.stremiolite.MainActivity; sleep 15
 k 4; k 20 20 20; k 23; sleep 1; k 23 23; k 20 20 20; k 22 22; sleep 1; k 23; sleep 4; k 23; sleep 4; shot 01-title
-k 23; shot 02-finding; sleep 1; shot 03-playing; sleep 8; shot 04-player; k 4; sleep 4; shot 05-back; k 4; sleep 2; shot 05b-back
-k 20; k 22 22 22 22; k 23; sleep 1; k 20; k 23; sleep 5; shot 13-check
+k 23; shot 02-finding; sleep 1; shot 03-playing; sleep 8; shot 04-player; k 4; sleep 1; k 4; sleep 4; shot 05-back; k 20; sleep 1; shot 06-down
+k 4; sleep 2; shot 07-title
 adb logcat -d > log.txt
 grep -iE "ExoPlayer|MediaCodec|SkipHTTP|HttpData|ClassicPlayer" log.txt | tail -40 > shots/player.txt; grep -E "FATAL|E/AndroidRuntime|OutOfMemory" -A12 log.txt | head -60 > shots/crash.txt; adb shell dumpsys meminfo $P > shots/mem.txt
 exit 0

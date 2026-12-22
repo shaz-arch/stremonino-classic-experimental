@@ -56,3 +56,7 @@ shutil.copy("media/catalog/movie/find/search=House.json","media/catalog/movie/fi
 def S(n,t,gb,f="v.mp4"): return {"name":n,"title":t+" %.1f GB"%gb,"url":"http://10.0.2.2:8000/%s?%d"%(f,int(gb*100)),"behaviorHints":{"filename":t.replace(" ",".")+".mkv","videoSize":int(gb*1073741824)}}
 many={"streams":[S("Test 4K","A.Film.2025.2160p.UHD.BluRay.REMUX.HEVC.DV.HDR.TrueHD.Atmos.7.1-ABC",61),S("Test 1080p","A.Film.2025.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-FGH",31.5),S("Test 1080p","A.Film.2025.1080p.WEB-DL.H264.DDP5.1.English-NTB",6.4),S("Test 1080p","A.Film.2025.1080p.WEBRip.x265.AAC.5.1.Multi-QRS",2.1),S("Test 720p","A.Film.2025.720p.WEB-DL.H264.AAC2.0-XYZ",1.9),S("Test 1080p","A.Film.2025.1080p.BluRay.x264.DTS.5.1.English.Hindi-LMN",11.2),S("Test","A.Film.2025.HDCAM.x264",1.2)]}
 for i in range(80): json.dump(many,open("media/stream/movie/tt80%05d.json"%i,"w"))
+
+import struct
+n=80*1024*1024 # big enough to pass for a real release
+open("media/v.mp4","ab").write(struct.pack(">I",n)+b"free"+bytes(n-8))
