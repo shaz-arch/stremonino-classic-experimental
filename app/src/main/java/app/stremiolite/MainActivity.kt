@@ -348,6 +348,17 @@ class MainActivity : Activity() {
         return ((width / paint.measureText("M")).toInt() - 1).coerceIn(30, 120)
     }
 
+    /** Back down to the screen drawn by [board], closing what's on top of it; false if it isn't there. */
+    fun backTo(board: Board): Boolean {
+        val i = stack.indexOfFirst { it.board === board }
+        if (i < 0) return false
+        if (i == stack.lastIndex) return true
+        while (stack.lastIndex > i) stack.removeAt(stack.lastIndex).let { it.onHide?.invoke(); it.board?.close() }
+        render()
+        stack.last().onShow?.invoke()
+        return true
+    }
+
     /** Swaps the top screen for another (the up-next countdown handing over to playback). */
     fun replaceTop(screen: Screen) {
         stack.removeAt(stack.lastIndex).let { it.onHide?.invoke(); it.board?.close() }
@@ -545,7 +556,7 @@ class MainActivity : Activity() {
                 return true
             }
             KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_SEARCH -> {
-                if (event.action == KeyEvent.ACTION_UP && Account.authKey(this) != null && !KidsGuard.hides(this)) Search.start(this)
+                if (event.action == KeyEvent.ACTION_UP && Account.authKey(this) != null && !KidsGuard.hides(this) && !PosterHome.search(this, null)) Search.start(this)
                 return true
             }
         }
