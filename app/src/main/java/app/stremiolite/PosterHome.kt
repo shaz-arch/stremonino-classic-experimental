@@ -372,7 +372,13 @@ class PosterHome(app: MainActivity, private val open: (Part) -> Unit) : Board(ap
         if (p == Part.INDEX && p == part && folder.isNotEmpty()) goFolder("")
         if (p != part) {
             part = p
-            when (p) { Part.BASKET -> fillBasket(); Part.INDEX -> fillIndex(); Part.SEARCH -> fillSearch(); else -> Unit }
+            when (p) { Part.BASKET -> fillBasket(); Part.INDEX -> fillIndex(); Part.SEARCH -> {
+                    val new = finder.lines.isEmpty()
+                    fillSearch()
+                    if (new) finder.grid.place(1, 0)      // on the letters, not the numbers
+                }
+                else -> Unit
+            }
         }
         if (lines.isEmpty()) menuAt = p.ordinal
         settle()
