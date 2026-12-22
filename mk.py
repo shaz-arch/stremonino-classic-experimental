@@ -50,3 +50,5 @@ json.dump(man,open("media/manifest.json","w")); json.dump({"addons":[{"transport
 
 os.makedirs("media/catalog/movie/find",exist_ok=True)
 json.dump({"metas":[m(i) for i in range(80) if "House" in names[i]]},open("media/catalog/movie/find/search=House.json","w")) 
+
+shutil.copy("media/catalog/movie/find/search=House.json","media/catalog/movie/find/search=Qq.json"); shutil.copy("media/catalog/movie/find/search=House.json","media/catalog/movie/find/search=Two.json")
