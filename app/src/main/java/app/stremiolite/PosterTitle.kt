@@ -130,6 +130,7 @@ class PosterTitle(app: MainActivity, private val item: Meta, private val textPag
     private fun want() {
         poster.want(listOf(posterLink))
         art.want(listOf(artLink))
+        StreamBoard.lastArt = item.id to artLink
         val first = card - 1
         stills.want((listOf(card) + (first..card + 4) + (card - 3 until first)).distinct().mapNotNull { cards.getOrNull(it)?.picture })
     }

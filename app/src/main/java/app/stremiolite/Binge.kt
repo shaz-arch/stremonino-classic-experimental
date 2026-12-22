@@ -71,6 +71,7 @@ object Binge {
             ),
         )
         screen.position = 3
+        StreamBoard.stage(app, screen, w.name, w.id)
         screen.onShow = {
             if (nw == null) {
                 countdown.label = "That was the last episode."
