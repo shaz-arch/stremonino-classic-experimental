@@ -26,13 +26,49 @@ function supports(p,res,ctx){return p.resources.some(function(r){var name=typeof
 function subtitle(s,provider){var url=validURL(s&&s.url);return url?{url:url,lang:str(s.lang||s.language,20)||'und',label:str(s.lang||s.language,20)||'Unknown',provider:provider}:null;}
 function stream(s,p){var url=validURL(s&&s.url);if(!url||s.externalUrl||s.infoHash||s.behaviorHints&&(s.behaviorHints.notWebReady||s.behaviorHints.proxyHeaders))return null;var name=str(s.name)||str(s.title)||'Direct stream',desc=str(s.description||s.title,400);return {url:url,name:name,desc:desc,file:str(s.behaviorHints&&s.behaviorHints.filename,200),provider:p.name,bytes:Number(s.behaviorHints&&s.behaviorHints.videoSize)||0,group:str(s.behaviorHints&&s.behaviorHints.bingeGroup,100),quality:(/2160p|4k/i.test(name+' '+desc)?2160:/1080p/i.test(name+' '+desc)?1080:/720p/i.test(name+' '+desc)?720:0),subtitles:(Array.isArray(s.subtitles)?s.subtitles:[]).map(function(t){return subtitle(t,p.name);}).filter(Boolean).slice(0,10)};}
 function demoContext(index){return {id:'demo:chapter:'+index,type:'series',title:'Stremonino demo series',episode:'Chapter '+index+' · Synthetic test',metaId:'demo',demo:true,chapter:index,poster:'',next:index===1?2:null};}
+// ── Asking for streams ─────────────────────────────────────────────────
+// As the stick does it (StreamFetch.kt): AIOStreams first, the others only when it gives nothing or is slow; and
+// a title that's open is asked about before you press play, so the answers are usually in by then.
+var runs=[],FRESH=90000,SLOW=6000;
+function isMain(p){return /aio\s*streams/i.test(p.name);}
+function playable(list){return window.StremoninoCore?window.StremoninoCore.rank(list,null).length>0:list.length>0;}
+/** One round of asking. Its [out] fills as answers come: [streamsIn] once no add-on is still looking for streams. */
+function ask(ctx){
+ var run={key:ctx.type+'/'+ctx.id,from:providers,at:Date.now(),listeners:[],kept:false,done:false,requests:[]},left=0,looking=0,main=[],rest=[],slow=null,all=false;
+ var out=run.out={streams:[],subtitles:[],errors:[],count:providers.length,matched:0,returned:0,unsupported:0,streamsIn:false};
+ function tell(){run.done=!left;out.streamsIn=!looking&&(all||!rest.length);run.listeners.slice().forEach(function(l){if(run.done){drop(l);l.done(out);}else if(l.progress)l.progress(out);});}
+ function drop(l){run.listeners=run.listeners.filter(function(x){return x!==l;});}
+ run.drop=drop;run.stop=function(){clearTimeout(slow);run.stopped=true;run.requests.forEach(function(x){try{x.abort();}catch(e){}});runs=runs.filter(function(r){return r!==run;});};
+ function send(p,res){
+  left++;if(res==='stream')looking++;
+  run.requests.push(getJSON(p.base+res+'/'+encodeURIComponent(ctx.type)+'/'+encodeURIComponent(ctx.id)+'.json',function(err,d){
+   if(run.stopped)return;left--;if(res==='stream')looking--;
+   if(err)out.errors.push(p.name+' · '+res+': '+err);
+   else if(res==='stream'&&d&&Array.isArray(d.streams)){out.returned+=d.streams.length;d.streams.slice(0,80).forEach(function(s){var item=stream(s,p);if(item&&out.streams.length<80)out.streams.push(item);else if(!item)out.unsupported++;});}
+   else if(res==='subtitles'&&d&&Array.isArray(d.subtitles)){d.subtitles.slice(0,30).forEach(function(s){var item=subtitle(s,p.name);if(item&&out.subtitles.length<30)out.subtitles.push(item);});}
+   else out.errors.push(p.name+' · invalid '+res+' response');
+   if(res==='stream'&&!looking&&!all&&rest.length){if(playable(out.streams)){rest=[];clearTimeout(slow);}else others();}
+   tell();}));
+ }
+ function others(){if(all)return;all=true;clearTimeout(slow);rest.forEach(function(p){send(p,'stream');});}
+ providers.forEach(function(p){if(supports(p,'stream',ctx))(isMain(p)?main:rest).push(p);});out.matched=main.length+rest.length;
+ if(!main.length){main=rest;rest=[];}main.forEach(function(p){send(p,'stream');});providers.forEach(function(p){if(supports(p,'subtitles',ctx))send(p,'subtitles');});
+ if(rest.length)slow=setTimeout(others,SLOW);else all=true;if(!left)run.done=out.streamsIn=true;return run;
+}
+/** A round for this title that can still be trusted: under 90 seconds old, and not one that failed. */
+function current(ctx){
+ var k=ctx.type+'/'+ctx.id,r=runs.filter(function(x){return x.key===k&&x.from===providers&&Date.now()-x.at<FRESH;})[0];
+ if(r&&(!r.done||r.out.streams.length&&!r.out.errors.some(function(e){return / · stream: /.test(e);})))return r;
+ r=ask(ctx);runs=runs.filter(function(x){return x.key!==k;}).concat([r]).slice(-4);return r;
+}
+/** Asks early, before anyone presses play. [ready]: once the streams are in. */
+function early(ctx,ready){if(!ctx||ctx.demo)return;var r=current(ctx),said=false;r.kept=true;function look(out){if(!said&&(out.streamsIn||r.done)){said=true;if(ready)ready(out);}}if(r.done)look(r.out);else{r.listeners.push({done:look,progress:look});look(r.out);}}
+function forget(ctx){runs=runs.filter(function(r){return r.key!==ctx.type+'/'+ctx.id;});}
 /** [progress]: called after each add-on's answer, with what there is so far. */
 function resolve(ctx,done,progress){if(ctx.demo){done({streams:[{url:lab+'advanced/long-avc.mp4',name:'720p · AAC',desc:'90 seconds · generated test pattern',provider:'Built-in demo',quality:720,subtitles:[],captions:'test-long.vtt'},{url:lab+'advanced/hls/index.m3u8',name:'720p · HLS',desc:'90 seconds · native HLS',provider:'Built-in demo',quality:720,subtitles:[],captions:'test-long.vtt'}],subtitles:[{url:'test-long.vtt',lang:'eng',label:'English demo',provider:'Built-in demo',local:true}],errors:[],count:1});return function(){};}
- var out={streams:[],subtitles:[],errors:[],count:providers.length,matched:0,returned:0,unsupported:0},tasks=[],requests=[],cancelled=false;
- providers.forEach(function(p){['stream','subtitles'].forEach(function(res){if(supports(p,res,ctx))tasks.push({p:p,res:res});});});
- out.matched=tasks.filter(function(t){return t.res==='stream';}).length;if(!tasks.length){done(out);return function(){};}var remaining=tasks.length;
- tasks.forEach(function(task){var p=task.p,res=task.res;requests.push(getJSON(p.base+res+'/'+encodeURIComponent(ctx.type)+'/'+encodeURIComponent(ctx.id)+'.json',function(err,d){if(cancelled)return;if(err){out.errors.push(p.name+' · '+res+': '+err);}else if(res==='stream'&&d&&Array.isArray(d.streams)){out.returned+=d.streams.length;d.streams.slice(0,80).forEach(function(s){var item=stream(s,p);if(item&&out.streams.length<80)out.streams.push(item);else if(!item)out.unsupported++;});}else if(res==='subtitles'&&d&&Array.isArray(d.subtitles)){d.subtitles.slice(0,30).forEach(function(s){var item=subtitle(s,p.name);if(item&&out.subtitles.length<30)out.subtitles.push(item);});}else out.errors.push(p.name+' · invalid '+res+' response');if(!--remaining)done(out);else if(progress)progress(out);}));});
- return function(){cancelled=true;requests.forEach(function(x){try{x.abort();}catch(e){}});};
+ var r=current(ctx),me={done:done,progress:progress};if(r.done){done(r.out);return function(){};}
+ r.listeners.push(me);if(progress&&(r.out.streams.length||r.out.subtitles.length))progress(r.out);
+ return function(){r.drop(me);if(!r.kept&&!r.listeners.length)r.stop();};
 }
 function pref(k){return prefs[k];}
 function set(k,v){prefs[k]=v;write(PREF,prefs);}
@@ -47,5 +83,5 @@ function save(ctx,position,duration,complete){if(!ctx||!isFinite(position)||!isF
 function list(){var seen=Object.create(null);return combined().filter(function(h){var k=h.context.metaId||h.context.id;if(seen[k])return false;seen[k]=true;return !h.completed&&(h.nextUp||h.position>=5&&h.duration-h.position>2);}).slice(0,24);}
 function localHistory(){return history.filter(function(h){return !h.nextUp&&!h.context.demo;}).slice();}
 function removeLocal(id){history=history.filter(function(h){return h.context.id!==id;});write(HIST,history);}
-window.StremoninoMedia={validURL:validURL,add:add,syncAccountAddons:syncAccountAddons,clearAccountAddons:clearAccountAddons,providers:function(){return providers.slice();},remove:function(i){providers.splice(i,1);},resolve:resolve,demoContext:demoContext,pref:pref,set:set,cycle:cycle,order:order,find:find,localProgress:localProgress,watched:watched,save:save,list:list,localHistory:localHistory,raw:function(){return history.slice();},removeLocal:removeLocal,clear:function(){history=[];write(HIST,history);}};
+window.StremoninoMedia={early:early,forget:forget,validURL:validURL,add:add,syncAccountAddons:syncAccountAddons,clearAccountAddons:clearAccountAddons,providers:function(){return providers.slice();},remove:function(i){providers.splice(i,1);},resolve:resolve,demoContext:demoContext,pref:pref,set:set,cycle:cycle,order:order,find:find,localProgress:localProgress,watched:watched,save:save,list:list,localHistory:localHistory,raw:function(){return history.slice();},removeLocal:removeLocal,clear:function(){history=[];write(HIST,history);}};
 }());

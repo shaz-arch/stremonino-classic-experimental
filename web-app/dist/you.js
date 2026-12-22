@@ -2,7 +2,7 @@
 'use strict';
 // You, as Modern shows it on a stick: its sections down the left, the lit one's settings on the right.
 var kit=window.StremoninoKit,el=kit.el,make=kit.make,core=window.StremoninoCore,media=window.StremoninoMedia,account=window.StremoninoAccount,carry=window.StremoninoCarry,queue=window.StremoninoQueue,cat=window.StremoninoCatalogue,personal=window.StremoninoPersonal,ask=window.StremoninoAsk.ask;
-var VERSION='Stremonino Web 4.3',LAB='https://stremonino-vidaa-lab.foxyhamster32.chatgpt.site/media/',TEST={id:'tt0111161',name:'The Shawshank Redemption'};
+var VERSION='Stremonino Web 4.4',LAB='https://stremonino-vidaa-lab.foxyhamster32.chatgpt.site/media/',TEST={id:'tt0111161',name:'The Shawshank Redemption'};
 var home=el('youHome'),tabsBox=el('youTabs'),pane=el('youPane'),on=false,tab='Logins',inside=false,at=0,tabs=[],stops=[],spots=Object.create(null),status='',pairing=null,sure='',health=null,round=0,timer=null;
 function app(){return window.StremoninoApp;}
 function ui(){return window.StremoninoTitle;}
@@ -94,6 +94,7 @@ function drawApp(){
  choice('Colour',core.get('theme'),function(){core.cycle('theme');look();draw();});choice('Sliding',{Auto:'when the TV keeps up',On:'always',Off:'never'}[core.get('slide')],function(){core.cycle('slide');draw();});toggle('Clock in the menu',core.get('clock')==='On',function(){core.cycle('clock');look();draw();});line('Version',VERSION);
 }
 var CLIPS=[['720p MP4, H.264 and AAC','advanced/long-avc.mp4','test-long.vtt'],['MP4 with Dolby Digital Plus','avc-eac3.mp4','test-short.vtt'],['MKV with two sounds','advanced/multi.mkv',''],['4K, H.265','advanced/4k-hevc.mp4','test-short.vtt'],['HLS, 720p','advanced/hls/index.m3u8','test-long.vtt'],['MKV with Dolby Digital','mkv-ac3.mkv','test-short.vtt']];
+function secs(n){return n<950?'under a second':(n/1000).toFixed(1)+' s';}
 function drawChecks(){
  var done=health&&health.every(function(h){return h.text;});line(health?'Check again':'Is everything working?',health?done?'':'checking…':'',check,{id:'check'});
  if(health)health.forEach(function(h){var l=line((h.text?h.ok===null?'–  ':h.ok?'✓  ':'✗  ':'…  ')+h.name,h.text||'checking…');if(h.ok===false)l.className+=' bad';});
@@ -101,6 +102,8 @@ function drawChecks(){
  head('What this TV\'s browser says it plays');line('H.264',can('video/mp4; codecs="avc1.640028"'));line('HEVC (most 4K)',can('video/mp4; codecs="hvc1.1.6.L150.B0"')==='yes'?'yes':can('video/mp4; codecs="hev1.1.6.L150.B0"'));line('AV1',can('video/mp4; codecs="av01.0.08M.08"'));line('Dolby Digital Plus',can('audio/mp4; codecs="ec-3"'));line('MKV files',can('video/x-matroska')==='yes'?'yes':can('video/webm; codecs="vp9"')==='yes'?'not said':'no');
  head('Test the player');CLIPS.forEach(function(c){line(c[0],'',function(){window.StremoninoPlayer.clip({name:c[0],desc:'test clip',url:LAB+c[1],captions:c[2]||null,subtitles:[],test:true});},{more:true});});
  line('Play a link of your own','',function(){ask({title:'A video\'s link',line:'It starts with https://',value:'https://',most:4096,ok:'Play'},function(u){u=media.validURL(u);if(!u){say('That isn\'t a link this TV can open');return;}setTimeout(function(){window.StremoninoPlayer.clip({name:'Your link',desc:'',url:u,subtitles:[],test:true});},0);});},{more:true});
+ var last=null;try{last=JSON.parse(localStorage.getItem('stw-started')||'null');}catch(e){}
+ if(last&&last.open>=0){head('The last film to start');line(last.name||'A link',last.what);line('Finding a stream',secs(last.find));line('The TV opening it',secs(last.open));line(last.from?'Getting to your place':'Getting the first pictures',secs(last.go));}
  head('This TV');twice('clear','Clear what this TV remembers playing','your account keeps its own',function(){media.clear();if(window.StremoninoRefreshContinue)window.StremoninoRefreshContinue();say('Cleared on this TV');draw();});
 }
 /** Each link in the chain, as Health.kt. */
