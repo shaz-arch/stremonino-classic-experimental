@@ -168,7 +168,7 @@ function rowIndex(){for(var i=0;i<rows.length;i++)if(rows[i].key===at.row)return
 /** Pictures for the rows around the remote. */
 function near(){
  var r=rowOf(at.row),y=r?r.el.offsetTop:0;
- rows.forEach(function(x){var t=x.el.offsetTop;if(t>y-800&&t<y+1300)fetchPictures(x.el,0,(x===r?at.item:spots[x.key]&&spots[x.key].item||0)+9);});
+ rows.forEach(function(x){var t=x.el.offsetTop;var n=x===r?at.item:spots[x.key]&&spots[x.key].item||0;if(t>y-500&&t<y+1000)fetchPictures(x.el,x.strip?n-4:0,n+9);else if(t<y-1400||t>y+2000)kit.dropPictures(x.el);});
 }
 var swipe=null;
 scroll.addEventListener('scroll',function(e){clearTimeout(swipe);var t=e.target;swipe=setTimeout(function(){if(!on)return;if(t!==scroll){var x=Math.floor(t.scrollLeft/166);fetchPictures(t,x-3,x+10);return;}var y=scroll.scrollTop,h=scroll.clientHeight;rows.forEach(function(r){var a=r.el.offsetTop;if(a+r.el.offsetHeight>y-300&&a<y+h+300)fetchPictures(r.el,0,9);});if(folder&&rows.more&&y+h>scroll.scrollHeight-500){limit+=LONG;draw(false);}},90);},true);

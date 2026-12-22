@@ -4,7 +4,7 @@
 // with a show's episodes a step below. Also the side panel and the one short message, which the
 // Basket uses too. Changes go through StremoninoAccount.edit (read first, then saved).
 var page=el('detail'),panelBox=el('sidePanel'),toast=el('toast'),SVG='http://www.w3.org/2000/svg';
-var account=window.StremoninoAccount,queue=window.StremoninoQueue,media=window.StremoninoMedia,cat=window.StremoninoCatalogue;
+var kit=window.StremoninoKit,core=window.StremoninoCore,account=window.StremoninoAccount,queue=window.StremoninoQueue,media=window.StremoninoMedia,cat=window.StremoninoCatalogue;
 var m=null,token=0,failed=false,loaded=false,groups={},seasons=[],season='',picked='',lit='',at='play',act=0,card=0,origin=null,panel=null,toastTimer=null,finding=null,busy=false,eps=false;
 var PATHS={basket:'M4 10h16l-1.6 9H5.6z M8 10l4-6 4 6 M12 13.2v2.6',checkout:'M3 4.5h2.4l2.2 10.2h9.8l2-7.2H6.2 M9 19.2h.01 M16.4 19.2h.01 M11 9.6l1.7 1.7 3-3.2',lists:'M6.5 4h11v16L12 16l-5.5 4z',follow:'M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z M10 20.3h4',more:'M6 12h.01 M12 12h.01 M18 12h.01',play:'M8 5.5v13l10.5-6.5z',tv:'M3.5 5.5h17v11h-17z M8.5 20h7'};
 var PLAYLISTS=[['staple','On repeat'],['speciality','My thing'],['main','Big night']],MONTHS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -59,7 +59,7 @@ function target(){
 }
 function badge(t){var ep=t.video?' · '+code(t.video):'';return t.kind==='none'?'SHOW':t.kind==='resume'?'CONTINUE'+ep:t.kind==='next'?'NEXT UP'+ep:t.kind==='picked'?'PICKED'+ep:t.kind==='watched'?(m.type==='movie'?'WATCHED ✓':'ALL WATCHED ✓'):m.type==='movie'?'FILM':'START'+ep;}
 function playLabel(t){var ep=t.video?' · '+code(t.video):'';if(t.at>0)return 'Resume'+ep+' from '+queue.clock(t.at*1000)+(t.of?' of '+queue.clock(t.of*1000):'');return (t.kind==='watched'?'Play again':'Play best')+ep;}
-function context(v){var n=v&&after(v);return {facts:[m.year,m.rating?'★ '+m.rating:''].filter(Boolean).join('  ·  '),id:v?v.id:m.id,metaId:m.id,type:m.type,title:m.name,episode:v?'S'+v.season+' E'+v.episode+' · '+v.title:'',poster:app().art(m,'poster'),background:app().art(m,'background'),next:!!n,nextReleased:n?n.released:'',nextId:n?n.id:null,nextEpisode:n?'S'+n.season+' E'+n.episode+' · '+n.title:'',videoIds:v?videoIds():[]};}
+function context(v){var n=v&&after(v);return {facts:[m.year,m.rating?'★ '+m.rating:''].filter(Boolean).join('  ·  '),id:v?v.id:m.id,metaId:m.id,type:m.type,title:m.name,minutes:core.minutes(m.runtime),episode:v?'S'+v.season+' E'+v.episode+' · '+v.title:'',poster:app().art(m,'poster'),background:app().art(m,'background'),next:!!n,nextReleased:n?n.released:'',nextId:n?n.id:null,nextEpisode:n?'S'+n.season+' E'+n.episode+' · '+n.title:'',videoIds:v?videoIds():[]};}
 function status(){var t=target(),q=queue.title(m.id,m.type);return q.checks[t.video?t.video.id:m.id]||(t.video?q.checks[m.id]:null)||null;}
 function streamLine(q){
  if(finding)return finding;var s=status();if(s)return 'last check: '+(s.group==='READY'?'plays'+(s.found?' · '+s.found:''):s.detail.charAt(0).toLowerCase()+s.detail.slice(1));
@@ -69,7 +69,7 @@ function streamLine(q){
 function image(node,url){node.onload=function(){node.style.visibility='';};node.onerror=function(){node.style.visibility='hidden';};if(node.getAttribute('src')===url)return;node.style.visibility='hidden';if(url)node.src=url;else node.removeAttribute('src');}
 function drawTop(){
  var t=target(),q=queue.title(m.id,m.type),connected=account.state().connected&&queue.ready();
- image(el('tBack'),app().art(m,'background'));image(el('tPoster'),app().art(m,'poster'));
+ image(el('tBack'),kit.small(app().art(m,'background'),'wide'));image(el('tPoster'),kit.small(app().art(m,'poster')));
  el('tBadge').textContent=badge(t);el('tName').textContent=m.name;
  el('tFacts').textContent=[m.type==='movie'?'Film':'Show',m.year,m.runtime,m.rating?'★ '+m.rating:'',(m.genres||[]).slice(0,3).join(', ')].filter(Boolean).join('  ·  ');
  el('tPeople').textContent=[(m.director||[]).length?'Dir. '+m.director.slice(0,2).join(', '):'',(m.cast||[]).slice(0,3).join(', ')].filter(Boolean).join('  ·  ');

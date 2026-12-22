@@ -2,7 +2,7 @@
 'use strict';
 // You, as Modern shows it on a stick: its sections down the left, the lit one's settings on the right.
 var kit=window.StremoninoKit,el=kit.el,make=kit.make,core=window.StremoninoCore,media=window.StremoninoMedia,account=window.StremoninoAccount,carry=window.StremoninoCarry,queue=window.StremoninoQueue,cat=window.StremoninoCatalogue,personal=window.StremoninoPersonal,ask=window.StremoninoAsk.ask;
-var VERSION='Stremonino Web 4.0',LAB='https://stremonino-vidaa-lab.foxyhamster32.chatgpt.site/media/',TEST={id:'tt0111161',name:'The Shawshank Redemption'};
+var VERSION='Stremonino Web 4.1',LAB='https://stremonino-vidaa-lab.foxyhamster32.chatgpt.site/media/',TEST={id:'tt0111161',name:'The Shawshank Redemption'};
 var home=el('youHome'),tabsBox=el('youTabs'),pane=el('youPane'),on=false,tab='Logins',inside=false,at=0,tabs=[],stops=[],spots=Object.create(null),status='',pairing=null,sure='',health=null,round=0,timer=null;
 function app(){return window.StremoninoApp;}
 function ui(){return window.StremoninoTitle;}
@@ -90,7 +90,7 @@ function drawCatalogue(){
  note('Rows, folders and combined rows are arranged on your phone or Fire Stick, and show here the same way.');
 }
 function drawApp(){
- choice('Colour',core.get('theme'),function(){core.cycle('theme');look();draw();});toggle('Clock in the menu',core.get('clock')==='On',function(){core.cycle('clock');look();draw();});line('Version',VERSION);
+ choice('Colour',core.get('theme'),function(){core.cycle('theme');look();draw();});choice('Sliding',{Auto:'when the TV keeps up',On:'always',Off:'never'}[core.get('slide')],function(){core.cycle('slide');draw();});toggle('Clock in the menu',core.get('clock')==='On',function(){core.cycle('clock');look();draw();});line('Version',VERSION);
 }
 var CLIPS=[['720p MP4, H.264 and AAC','advanced/long-avc.mp4','test-long.vtt'],['MP4 with Dolby Digital Plus','avc-eac3.mp4','test-short.vtt'],['MKV with two sounds','advanced/multi.mkv',''],['4K, H.265','advanced/4k-hevc.mp4','test-short.vtt'],['HLS, 720p','advanced/hls/index.m3u8','test-long.vtt'],['MKV with Dolby Digital','mkv-ac3.mkv','test-short.vtt']];
 function drawChecks(){

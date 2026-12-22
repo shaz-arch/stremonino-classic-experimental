@@ -14,15 +14,33 @@ var PATHS={
  folder:'M3 6.5h6l2 2h10V19H3z',rows:'M4 5.5h3.4v3.4H4z M11 7.2h9 M4 14.6h3.4V18H4z M11 16.3h9',search:'M11 5a6 6 0 1 0 0 12a6 6 0 1 0 0-12 M20 20l-4.6-4.6'
 };
 function icon(name){var s=document.createElementNS(SVG,'svg'),p=document.createElementNS(SVG,'path');s.setAttribute('viewBox','0 0 24 24');s.setAttribute('class','ico');s.setAttribute('aria-hidden','true');p.setAttribute('d',PATHS[name]);s.appendChild(p);return s;}
+/** The size a picture is shown at, where its source makes several. [kind]: poster, tiny, wide or band. */
+var SIZES={poster:'w300_and_h450_bestv2',tiny:'w154',wide:'w1280',band:'w780'};
+function small(url,kind){return (url||'').replace(/^(https:\/\/image\.tmdb\.org\/t\/p\/)[^\/]+\//,function(all,start){return start+SIZES[kind||'poster']+'/';});}
 /** A picture fetched only as the remote comes near it (an old TV holds few at once). */
-function picture(url,cls){var im=make('img',cls);im.alt='';if(url)im.setAttribute('data-src',url);im.onerror=function(){this.style.visibility='hidden';};return im;}
-function fetchPictures(root,from,to){var a=root.querySelectorAll('img[data-src]');for(var i=a.length-1;i>=0;i--){var n=Number(a[i].getAttribute('data-n')||0);if(n>=from&&n<=to){a[i].src=a[i].getAttribute('data-src');a[i].removeAttribute('data-src');}}}
-/** One short glide for every move; a held key simply re-aims it. */
-var moves=[];
-function move(node,prop,to){
- to=Math.round(to);moves=moves.filter(function(m){return !(m.node===node&&m.prop===prop);});if(Math.abs(node[prop]-to)<2){node[prop]=to;return;}
- moves.push({node:node,prop:prop,from:node[prop],to:to,start:Date.now()});if(!glide)glide=requestAnimationFrame(step);
+function picture(url,cls){
+ var im=make('img',cls),s=small(url,cls==='brow-img'?'tiny':'poster');im.alt='';if(url)im.setAttribute('data-src',s);
+ im.onerror=function(){if(s!==url&&this.getAttribute('src')===s){s=url;this.src=url;return;}this.style.visibility='hidden';};return im;
 }
-function step(){glide=null;var now=Date.now();moves=moves.filter(function(m){var t=Math.min(1,(now-m.start)/200),k=1-Math.pow(1-t,3);m.node[m.prop]=Math.round(m.from+(m.to-m.from)*k);return t<1;});if(moves.length)glide=requestAnimationFrame(step);}
-window.StremoninoKit={el:el,make:make,icon:icon,picture:picture,fetchPictures:fetchPictures,move:move};
+function fetchPictures(root,from,to){var a=root.querySelectorAll('img[data-src]');for(var i=a.length-1;i>=0;i--){var n=Number(a[i].getAttribute('data-n')||0);if(n>=from&&n<=to){a[i].src=a[i].getAttribute('data-src');a[i].removeAttribute('data-src');}}
+ a=root.querySelectorAll('img[data-n][src]');for(i=a.length-1;i>=0;i--){n=Number(a[i].getAttribute('data-n'));if(n<from-10||n>to+10)drop(a[i]);}}
+/** Lets a picture go; it's fetched again (from the browser's own store) when the remote is near. */
+function drop(im){im.setAttribute('data-src',im.getAttribute('src'));im.removeAttribute('src');}
+function dropPictures(root){var a=root.querySelectorAll('img[data-n][src]');for(var i=a.length-1;i>=0;i--)drop(a[i]);}
+/** While a film plays, every picture behind it is let go: the film needs the room. */
+function rest(on){
+ var a=document.querySelectorAll(on?'.app img[src],#detail img[src]':'img[data-held]'),i,u;
+ for(i=a.length-1;i>=0;i--){if(on){a[i].setAttribute('data-held',a[i].getAttribute('src'));a[i].removeAttribute('src');}else{u=a[i].getAttribute('data-held');a[i].removeAttribute('data-held');if(!a[i].getAttribute('src'))a[i].src=u;}}
+}
+/** One short glide for every move; a held key simply re-aims it. */
+var moves=[],glides=[],frames=0,begun=0,still=false;
+function calm(){var c=window.StremoninoCore,s=c?c.get('slide'):'Auto',v=s==='Off'||s==='Auto'&&glides.length>=6&&glides.filter(function(ms){return ms>50;}).length>=5;if(v!==still){still=v;document.body.classList[v?'add':'remove']('still');}return v;}
+/** How long each frame of a glide took: a TV that can't slide smoothly goes straight there instead. */
+function timed(){if(frames>1){glides.push((Date.now()-begun)/frames);glides=glides.slice(-8);}frames=0;}
+function move(node,prop,to){
+ to=Math.round(to);moves=moves.filter(function(m){return !(m.node===node&&m.prop===prop);});if(Math.abs(node[prop]-to)<2||calm()){node[prop]=to;return;}
+ moves.push({node:node,prop:prop,from:node[prop],to:to,start:Date.now()});if(!glide){frames=0;begun=Date.now();glide=requestAnimationFrame(step);}
+}
+function step(){glide=null;frames++;var now=Date.now();moves=moves.filter(function(m){var t=Math.min(1,(now-m.start)/200),k=1-Math.pow(1-t,3);m.node[m.prop]=Math.round(m.from+(m.to-m.from)*k);return t<1;});if(moves.length)glide=requestAnimationFrame(step);else timed();}
+window.StremoninoKit={el:el,make:make,icon:icon,picture:picture,small:small,dropPictures:dropPictures,rest:rest,calm:calm,fetchPictures:fetchPictures,move:move};
 }());

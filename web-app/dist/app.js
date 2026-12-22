@@ -40,8 +40,11 @@ function move(k){
 }
 function settings(){youUI.at('Logins');if(detailOpen)closeDetail();pickNav('you',true);}
 el('who').onclick=settings;
+var handled=0;
 document.addEventListener('keydown',function(e){
  if(e.defaultPrevented||window.StremoninoPlayer.isOpen())return;var k=e.keyCode||e.which,back=k===8||k===27||k===461||k===10009,node=document.activeElement,rail=document.querySelector('.rail');
+ // A held arrow on a slow TV piles up presses that would carry on after you let go: only as many as it can show.
+ if(e.repeat&&k>=37&&k<=40){if(Date.now()-handled<60){e.preventDefault();return;}setTimeout(function(){handled=Date.now();},0);}
  if(titleUI.key(k)){e.preventDefault();return;}if(detailOpen){if(back){e.preventDefault();closeDetail();}return;}
  var s=screen(),inside=!rail.contains(node);if(inside&&s.key(k,e)){e.preventDefault();return;}
  var typing=node.tagName==='INPUT'&&!node.readOnly;if(typing&&(back&&k===8||k===37||k===39))return;

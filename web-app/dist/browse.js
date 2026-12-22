@@ -78,15 +78,22 @@ function note(text,act){var b=make('button','bp bp-note',text);b.onclick=act||fu
 function posterRow(key,name,tag,src,all,entry,named){
  var s=make('section','bshelf late'+(named?' named':'')),h=make('div','bhead'),strip=make('div','bstrip');h.appendChild(make('h2','',name));if(tag)h.appendChild(make('span','bcount',tag));s.appendChild(h);s.appendChild(strip);
  var r=addRow(key,s,[],{strip:strip,late:true,entry:entry||null});
+ var built=0;
+ function put(b,n){b.onfocus=function(){focused(r,n);};if(named&&b.title_){var w=make('div','bp-wrap');w.appendChild(b);w.appendChild(make('span','bp-under',b.title_.name));strip.appendChild(w);}else strip.appendChild(b);}
+ /** Its posters up to the [to]th: the rest are made as the remote gets there. */
+ function grow(to){
+  if(built<0)return;for(;built<r.list.length&&built<=to;built++){var t=tile(r.list[built],built,named);r.items.push(t);put(t,built);}
+  if(built>=r.list.length){built=-1;if(all){var b=make('button','bp bp-all');b.appendChild(make('strong','','All'));b.appendChild(make('span','',name));b.onclick=all;r.items.push(b);put(b,r.items.length-1);}}
+ }
  r.fill=function(){
-  if(r.full)return;r.full=true;var x=src(),had=strip.contains(document.activeElement);strip.textContent='';r.list=[];
+  if(r.full)return;r.full=true;r.grow=null;var x=src(),had=strip.contains(document.activeElement);strip.textContent='';r.list=[];
   if(!x||x.state==='loading'&&!x.items)r.items=[note('Loading…')];else if(x.state==='failed')r.items=[note('Couldn\'t load this row. Press OK to try again.',function(){delete store[entry.key];load(entry);r.full=false;r.fill();})];
   else if(!x.items.length)r.items=[note('Nothing in this row right now.')];
-  else{r.list=x.items;r.items=x.items.map(function(m,n){return tile(m,n,named);});if(all){var b=make('button','bp bp-all');b.appendChild(make('strong','','All'));b.appendChild(make('span','',name));b.onclick=all;r.items.push(b);}}
-  r.items.forEach(function(b){if(named&&b.title_){var w=make('div','bp-wrap');w.appendChild(b);w.appendChild(make('span','bp-under',b.title_.name));strip.appendChild(w);}else strip.appendChild(b);});wire(r);
+  else{r.list=x.items;r.items=[];built=0;r.grow=grow;}
+  if(r.grow)grow(Math.max(9,(page.spots[key]||0)+10));else r.items.forEach(function(b){put(b,r.items.indexOf(b));});
   var n=Math.min(page.spots[key]||0,r.items.length-1);if(n>0)strip.scrollLeft=Math.max(0,box(r.items[n]).offsetLeft-48);if(had)r.items[Math.max(0,n)].focus();
  };
- r.empty=function(){if(!r.full||strip.contains(document.activeElement))return;r.full=false;r.items=[];strip.textContent='';};
+ r.empty=function(){if(!r.full||strip.contains(document.activeElement))return;r.full=false;r.grow=null;r.items=[];strip.textContent='';};
  return r;
 }
 function box(b){return b.parentNode&&b.parentNode.className==='bp-wrap'?b.parentNode:b;}
@@ -132,7 +139,7 @@ function words(m){
 }
 function picture(m){
  var root=el('bandPic'),url=m.background||(/^tt\d+$/.test(m.id)?'https://images.metahub.space/background/medium/'+m.id+'/img':'');if(root.getAttribute('data-for')===m.id)return;root.setAttribute('data-for',m.id);
- while(root.childNodes.length>1)root.removeChild(root.firstChild);if(!url){root.textContent='';return;}
+ while(root.childNodes.length>1)root.removeChild(root.firstChild);if(!url){root.textContent='';return;}url=kit.small(url,'band');
  var im=make('img');im.alt='';im.onload=function(){im.className='in';setTimeout(function(){while(im.parentNode===root&&root.firstChild!==im)root.removeChild(root.firstChild);},450);};im.onerror=function(){if(im.parentNode===root)root.textContent='';};root.appendChild(im);im.src=url;
 }
 // ── The Index ──────────────────────────────────────────────────────────
@@ -235,19 +242,23 @@ function signature(){return where()+'|'+(made?version:'')+'|'+(where()==='yours'
 function rowOf(k){for(var i=0;i<rows.length;i++)if(rows[i].key===k)return rows[i];return null;}
 function rowIndex(){for(var i=0;i<rows.length;i++)if(rows[i].key===page.at.row)return i;return -1;}
 /** Rows around the remote are built and filled; far ones are emptied (an old TV holds little at once). */
+var ahead=null;
+function ripe(r){var s=page.spots[r.key]||0;r.fill();if(r.grow)r.grow(s+10);kit.fetchPictures(r.el,s-3,s+9);}
 function near(){
  var n=swiped<0?Math.max(0,rowIndex()):Math.min(swiped,rows.length-1);
- rows.forEach(function(r,i){
-  var d=i-n;if(r.late){if(d>=-2&&d<=3){r.fill();kit.fetchPictures(r.el,(page.spots[r.key]||0)-3,(page.spots[r.key]||0)+9);}else if(d<-4||d>6)r.empty();}
+ var later=[];rows.forEach(function(r,i){
+  var d=i-n;if(r.late){if(d>=-1&&d<=1)ripe(r);else if(d>=-2&&d<=3)later.push(r);else if(d<-4||d>6)r.empty();}
   else if(r.one){var im=r.el.querySelector('img');if(d>=-9&&d<=14){if(im.getAttribute('data-src')){im.src=im.getAttribute('data-src');im.removeAttribute('data-src');}}else if((d<-40||d>50)&&im.getAttribute('src')){im.setAttribute('data-src',im.getAttribute('src'));im.removeAttribute('src');}}
   else if(Math.abs(d)<3&&r.strip)kit.fetchPictures(r.el,(page.spots[r.key]||0)-3,(page.spots[r.key]||0)+7);});
+ // The rows beyond the next: one at a time, once the remote has paused.
+ clearTimeout(ahead);(function next(){if(later.length)ahead=setTimeout(function(){if(!on)return;ripe(later.shift());next();},110);}());
  clearTimeout(rest);rest=setTimeout(function(){if(!on)return;rows.slice(Math.max(0,n-1),n+4).reverse().forEach(function(r){if(r.entry&&!(store[r.entry.key]&&store[r.entry.key].state==='failed'))load(r.entry);});},120);
  if(page.lines&&!page.titles&&!page.ended&&n>rows.length-10&&!(page.failedAt&&Date.now()-page.failedAt<3000))more();
 }
 /** Swiped with a finger rather than the remote: what's on screen is what counts. */
 var swipe=null,swiped=-1;
 scroll.addEventListener('scroll',function(e){clearTimeout(swipe);var t=e.target;swipe=setTimeout(function(){
- if(!seenNow())return;if(t!==scroll){var w=t.querySelector('.bwide')?336:166,x=Math.floor(t.scrollLeft/w);kit.fetchPictures(t,x-3,x+10);return;}
+ if(!seenNow())return;if(t!==scroll){var w=t.querySelector('.bwide')?336:166,x=Math.floor(t.scrollLeft/w);rows.forEach(function(r){if(r.strip===t&&r.grow)r.grow(x+14);});kit.fetchPictures(t,x-3,x+10);return;}
  var y=scroll.scrollTop,h=scroll.clientHeight,a=rowOf(page.at.row);if(swiped<0&&a&&a.el.offsetTop+a.el.offsetHeight>y&&a.el.offsetTop<y+h)return;for(var i=0;i<rows.length;i++)if(rows[i].el.offsetTop+rows[i].el.offsetHeight>y){swiped=i+(rows[i].one?3:1);near();return;}
 },90);},true);
 function filled(k){if(page.kind!=='browse')return;var r=rowOf(k);if(r&&r.full){r.full=false;r.fill();kit.fetchPictures(r.el,(page.spots[k]||0)-3,(page.spots[k]||0)+9);}}

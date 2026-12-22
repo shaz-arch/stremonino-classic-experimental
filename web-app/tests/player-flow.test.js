@@ -6,7 +6,7 @@ function node(){const n={hidden:false,style:{setProperty(){}},className:'',class
  appendChild(x){this.children.push(x);x.parentNode=this;return x;},addEventListener(k,fn){(this.handlers[k]=this.handlers[k]||[]).push(fn);},fire(k){(this.handlers[k]||[]).forEach(f=>f({}));},setAttribute(k,v){this.attrs[k]=v;},getAttribute(k){return this.attrs[k]===undefined?null:this.attrs[k];},removeAttribute(k){delete this[k];},click(){this.onclick();},focus(){if(this.onfocus)this.onfocus();},play(){this.paused=false;},pause(){this.paused=true;},load(){},contains(){return false;},getBoundingClientRect(){return {left:0,width:100};}};
  let text='';Object.defineProperty(n,'textContent',{get:()=>text,set(v){text=String(v);n.children=[];}});return n;}
 const el=k=>nodes[k]||(nodes[k]=node()),keys=[];
-const document={body:node(),documentElement:node(),getElementById:el,querySelector:el,createElement:node,createElementNS:node,addEventListener(k,f){if(k==='keydown')keys.push(f);}};
+const document={body:node(),documentElement:node(),getElementById:el,querySelector:el,querySelectorAll:()=>[],createElement:node,createElementNS:node,addEventListener(k,f){if(k==='keydown')keys.push(f);}};
 class D extends Date{constructor(...a){super(...(a.length?a:[now]));}static now(){return now;}}
 const window={addEventListener(){},screen:{height:720},innerHeight:720,StremoninoAccount:{state:()=>({connected:true}),edit(op,t,v,done){edits.push([op,v]);done(null);},libraryChange:(ctx,action,h,done)=>{writes.push([ctx.id,action,h.position,h.completed]);done(null);}}};
 const scope={window,document,Date:D,localStorage:{getItem:k=>storage[k],setItem:(k,s)=>storage[k]=s},requestAnimationFrame(){},setInterval(fn,n){timers.set(++seq,{fn,n,every:true});return seq;},clearInterval(i){timers.delete(i);},setTimeout(fn,n){timers.set(++seq,{fn,n:n||0,at:now+(n||0)});return seq;},clearTimeout(i){timers.delete(i);}};
@@ -50,3 +50,18 @@ c.set('limit',0);assert(c.silent({name:'1080p BluRay DTS-HD',desc:''})&&!c.silen
 let late;m.resolve=(ctx,done,progress)=>{const r={streams:[{provider:'a',desc:'',quality:1080,url:'fast',name:'1080'}],subtitles:[],errors:[],matched:2,unsupported:0,count:2};setImmediate(()=>0);late=()=>{r.streams.push({provider:'b',desc:'',quality:720,url:'slow',name:'720'});done(r);};scope.setTimeout(()=>progress(r),500);return ()=>{};};
 p.open({...film,id:'tt8',metaId:'tt8'},null,null,true);wait(2000);assert.notEqual(v.src,'fast');wait(3000);assert.equal(v.src,'fast');late();assert.equal(v.src,'fast');error();assert.equal(v.src,'slow');leave();
 console.log('PASS: Play best and its fallbacks, your place, moving and undo, moments, next episode, credits, intros, remembered release and limits');
+
+// Weight: a long film's huge copy gives way to one the TV can keep up with; the TV's own limit is remembered.
+{const S=(q,gb,extra)=>({url:q+'-'+gb+(extra||''),name:q+'p '+(extra||''),desc:gb+' GB',quality:q,provider:'x'}),a=[S(2160,68,'REMUX'),S(1080,34,'REMUX'),S(1080,9),S(720,3)];
+assert.equal(c.rank(a,null,190)[0].url,'1080-9');assert.equal(c.rank([S(2160,14),S(1080,8)],null,130)[0].quality,2160);assert.equal(c.minutes('3h 10m'),190);assert.equal(c.minutes('110 min'),110);assert.equal(c.minutes(''),0);
+// It keeps stopping: Play best moves to a lighter copy by itself, from the same place, and learns.
+m.clear();const keep=m.resolve;m.resolve=(ctx,done)=>{done({streams:[S(2160,19),S(1080,7),S(720,3)],subtitles:[],errors:[],matched:1,unsupported:0,count:1});return ()=>{};};
+const long={...film,id:'tt555',metaId:'tt555',minutes:180};function run(s){for(let i=0;i<s*2;i++){v.currentTime+=0.5;wait(500);}}
+p.open(long,null,null,true);const first=v.src;assert.equal(first,'2160-19');playing(600,10800);run(20);for(let i=0;i<4;i++){wait(3000);run(5);}
+assert(!el('pSkip').hidden);assert.match(el('pSkip').textContent,/lighter copy/);press(461);run(12);assert.equal(v.src,first);leave(); // Back keeps it
+p.open(long,null,null,true);playing(700,10800);run(20);for(let i=0;i<4;i++){wait(3000);run(5);}run(12);assert.equal(v.src,'1080-7');v.currentTime=0;v.fire('loadedmetadata');assert(v.currentTime>690);assert(c.ceiling()>0);leave();
+assert.equal(c.rank([S(2160,19),S(1080,7)],null,180)[0].url,'1080-7');
+// A dead stop: the same copy is opened again at the same place, and again an hour on.
+p.open(long,null,null,true);playing(900,10800);run(20);const at=v.currentTime,src=v.src;v.load=()=>{v.loads=(v.loads||0)+1;};let n=v.loads||0;wait(26000);assert.equal(v.loads,n+1);assert.equal(v.src,src);v.currentTime=0;v.fire('loadedmetadata');assert(Math.abs(v.currentTime-at)<2);
+playing(v.currentTime,10800);run(80);wait(26000);assert.equal(v.loads,n+2);assert.equal(v.src,src);leave();m.resolve=keep;}
+console.log('keeping up: ok');

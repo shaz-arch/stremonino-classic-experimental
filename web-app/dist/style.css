@@ -421,3 +421,11 @@ body.playing .app,body.playing .t-page{display:none!important}
 @media(max-width:700px){.p-top{padding:18px 18px 50px}.p-bottom{padding:50px 18px 20px}.p-title h1{font-size:20px}.p-title small{display:block;margin:0}#pLine{font-size:13px}.p-ends{font-size:13px;margin-left:12px}#pHalfBox,.p-ends #pNow,.p-ends #pNow+svg{display:none}.p-times{font-size:15px}.p-times>div{min-width:0}.p-undo,.p-skip,.p-next{left:18px;right:18px;width:auto}.p-skip{left:auto}.s-finding h1{font-size:30px}.s-finding{left:20px;right:20px}.s-drawer{padding:20px 16px 0}#pPanel{width:100%}
 #youHome{display:block;padding:18px;overflow-y:auto}.y-left{margin:0 0 14px}#youTabs{display:flex;overflow-x:auto}.y-tab{flex:none;width:auto;height:44px;font-size:16px}#youPane{padding:16px 12px 30px;overflow:visible}.y-people{overflow-x:auto}.y-person{flex:none;width:92px}.y-qr{display:block}.y-qr canvas{margin:0 0 12px}.ask-card{padding:18px 12px 12px}.ask .skey{margin-right:4px;font-size:17px;height:46px}}
 .p-ends #pHalfBox svg{margin-right:18px}#pAt,#pOf,#pFrom{white-space:pre}
+
+/* ── Lighter on an old TV: nothing unseen is laid over the film, no wide blurs, rows laid out on their own ── */
+.bshelf,.mline{contain:layout style}
+.rail,.rail:focus-within,.rail.expanded{box-shadow:none}.rail:focus-within,.rail.expanded{border-right:1px solid var(--line)}
+.p-top,.p-bottom{visibility:hidden;transition:opacity .22s,visibility 0s .22s}.bar .p-top,.bar .p-bottom{visibility:visible;transition:opacity .22s}
+.p-black.off{visibility:hidden;transition:opacity 1s,visibility 0s 1s}
+.still .rail,.still .rail-label,.still .bp,.still .bwide,.still .itile,.still .t-eps,.still .t-top,.still .t-eps .e-head,.still .band-pic img,.still .bboard-pic img{transition:none}
+.still .bp:focus,.still .bwide:focus{transform:none}

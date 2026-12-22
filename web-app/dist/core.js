@@ -9,7 +9,7 @@ window.StremoninoSuffix=suffix;
 function profile(i){var s=read('stw-name-'+i,'');return typeof s==='string'&&s.trim()?s.slice(0,24):'Profile '+i;}
 function select(i){return /^[1-4]$/.test(String(i))&&save('stw-slot',String(i));}
 function rename(s){return !!s.trim()&&save('stw-name-'+slot,s.trim().slice(0,24));}
-var options={limit:[0,1080,720,2160],size:[0,2,5,10,20,40],binge:['Off','Ask','Auto'],follow:['Manual','On playback'],theme:['Amber','Ocean','Forest','Rose'],clock:['Off','On'],scale:[100,125,150,80],skip:[0,30,60,90,120],fit:['Fit','Fill','Stretch'],intros:['Off','On']};
+var options={limit:[0,1080,720,2160],size:[0,2,5,10,20,40],binge:['Off','Ask','Auto'],follow:['Manual','On playback'],theme:['Amber','Ocean','Forest','Rose'],clock:['Off','On'],scale:[100,125,150,80],skip:[0,30,60,90,120],fit:['Fit','Fill','Stretch'],intros:['Off','On'],slide:['Auto','On','Off']};
 var prefs=read('stw-options'+suffix,{});
 if(typeof prefs!=='object'||Array.isArray(prefs))prefs={};
 function get(k){var a=options[k];return a.indexOf(prefs[k])<0?a[0]:prefs[k];}
@@ -47,15 +47,29 @@ function summary(x){
  var q=x.quality===2160?'4K':x.quality?x.quality+'p':'',a=/ATMOS/.test(up)?'Atmos':/TRUEHD/.test(up)?'TrueHD':/DTS-?HD|DTS-?X/.test(up)?'DTS-HD':/\bDTS\b/.test(up)?'DTS':/DD\+|DDP|E-?AC-?3/.test(up)?'DD+':/\bAAC\b/.test(up)?'AAC':'';
  return [q,t.filter(Boolean).join(' '),[a,ch?ch[1]+'.'+ch[2]:''].filter(Boolean).join(' '),gb>=1?gb.toFixed(1)+' GB':gb>0?Math.round(gb*1024)+' MB':''].filter(Boolean).join('  ')||x.name.replace(/\s+/g,' ').slice(0,60);
 }
-function rank(items,prior){
+/** "2h 37m", "110 min" → minutes, or 0. */
+function minutes(s){var t=String(s||'').toLowerCase(),h=/(\d+)\s*h/.exec(t),n=/(\d+)\s*m/.exec(t),v=(h?Number(h[1])*60:0)+(n?Number(n[1]):!h&&/^\s*\d+\s*$/.test(t)?Number(t):0);return v>=5&&v<=600?v:0;}
+/** How fast a stream has to arrive, in megabits a second (0: its size isn't given). */
+function mbps(x,mins){return mins>0?size(x)*8590/(mins*60):0;}
+/** What this TV was last seen struggling above: kept a fortnight, as it may only have been a bad night. */
+function ceiling(v){if(v>0)save('stw-heavy',{v:Math.max(4,Math.round(v*10)/10),at:Date.now()});var h=read('stw-heavy',{});return h&&h.v>0&&Date.now()-h.at<1209600000?h.v:0;}
+/** Too much for a TV's browser to keep up with for a whole film. */
+function heavy(x,mins){var r=mbps(x,mins),c=ceiling();return r>25||c>0&&r>c;}
+/** Marked down for its weight: from 15 Mb/s gently, past what the TV has managed hard. */
+function weight(x,mins){
+ var r=mbps(x,mins),gb=size(x),c=ceiling(),n=0;if(!r)return x.quality>1080?6:/REMUX/i.test(x.name+' '+x.desc+' '+(x.file||''))?8:0;
+ if(r>15)n+=(r-15)*0.6;if(gb>20)n+=(gb-20)*0.3;if(c&&r>c)n+=12+(r-c);return n;
+}
+function rank(items,prior,mins){
+ mins=mins||110;
  var seen=Object.create(null),fav=groups().toLowerCase().split(',').map(function(x){return x.trim();}).filter(Boolean);
  return items.map(function(x,i){
  var gb=size(x),label=(x.name+' '+x.desc).toLowerCase(),score=(x.quality||0)/100;
  if(!x.url||seen[x.url]||get('limit')&&x.quality>get('limit')||get('size')&&gb>get('size'))return null;
  seen[x.url]=true;
  if(fav.some(function(g){return label.indexOf(g)>=0;}))score+=25;
- if(prior&&prior.provider===x.provider){score+=5;if(x.quality&&x.quality===prior.quality)score+=14;if(prior.group&&prior.group===x.group)score+=50;}
- if(/\b(cam|camrip|hdcam|telesync|hdts)\b/.test(label))score-=40;if(silent(x))score-=18;if(blind(x))score-=30;
+ if(prior&&prior.provider===x.provider&&!heavy(x,mins)){score+=5;if(x.quality&&x.quality===prior.quality)score+=14;if(prior.group&&prior.group===x.group)score+=50;}
+ if(/\b(cam|camrip|hdcam|telesync|hdts)\b/.test(label))score-=40;if(silent(x))score-=18;if(blind(x))score-=30;score-=weight(x,mins);
  return {x:x,score:score,i:i};
  }).filter(Boolean).sort(function(a,b){return b.score-a.score||a.i-b.i;}).map(function(a){return a.x;});
 }
@@ -81,5 +95,5 @@ function applyCode(raw){
  if(!portable.every(function(k,i){var value=options[k][Number(s.charAt(i+2))];if(value===undefined)return false;next[k]=value;return true;}))return false;
  if(!save('stw-options'+suffix,next))return false;prefs=next;return true;
 }
-window.StremoninoCore={marks:marks,mark:mark,unmark:unmark,code:code,applyCode:applyCode,profile:profile,slot:slot,select:select,rename:rename,get:get,set:set,step:step,release:release,out:out,silent:silent,blind:blind,summary:summary,language:language,cycle:cycle,groups:groups,list:list,has:has,toggle:toggle,size:size,rank:rank,matches:matches,languages:Object.keys(languages)};
+window.StremoninoCore={minutes:minutes,mbps:mbps,ceiling:ceiling,heavy:heavy,marks:marks,mark:mark,unmark:unmark,code:code,applyCode:applyCode,profile:profile,slot:slot,select:select,rename:rename,get:get,set:set,step:step,release:release,out:out,silent:silent,blind:blind,summary:summary,language:language,cycle:cycle,groups:groups,list:list,has:has,toggle:toggle,size:size,rank:rank,matches:matches,languages:Object.keys(languages)};
 }());
