@@ -111,7 +111,6 @@ class MainActivity : Activity() {
             Waiting.add(this, WaitingList.Entry("tt8000050", "movie", "Second Road", "2026", 0)); Waiting.add(this, WaitingList.Entry("tt8000051", "movie", "Second Letters", "2026", System.currentTimeMillis(), false, 0.0, "", "1080p WEB-DL"))
             Follow.follow(this, "tt9000001", "Harbour Lights"); Follow.followFilms(this, listOf(Following.Film("tt8000060", "Orchard Letters", "2027", "in cinemas 12 Feb")))
             for (i in 30..52) History.record(this, History.Watch("tt80%05d".format(i), "movie", "Film number $i", "2020", "tt80%05d".format(i), "", "110 min", null, null), 6_500_000L, 6_600_000L, true)
-            for (i in 55..66) History.toggleLibrary(this, History.Saved("tt80%05d".format(i), "movie", "Kept film $i", "2019"))
             History.putRemote(this, Pinned.with(null, e(9, "Glass House")))
             History.putRemote(this, MyLists.made(null, "Morning shows")); val l = MyLists.parse(History.rawRemote(this, MyLists.ID)).first()
             History.putRemote(this, MyLists.withTitle(null, l, e(12, "Glass Letters")))
@@ -541,16 +540,16 @@ class MainActivity : Activity() {
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (event.keyCode == KeyEvent.KEYCODE_F2) { if (event.action == KeyEvent.ACTION_UP) push(Settings.screen(this)); return true }
-        if (event.keyCode == KeyEvent.KEYCODE_F3) { if (event.action == KeyEvent.ACTION_UP) push(Home.watchedScreen(this)); return true }
-        if (event.keyCode == KeyEvent.KEYCODE_F4) { if (event.action == KeyEvent.ACTION_UP) push(Home.libraryScreen(this)); return true }
-        if (event.keyCode == KeyEvent.KEYCODE_F5) { if (event.action == KeyEvent.ACTION_UP) push(Home.continueScreen(this)); return true }
-        if (event.keyCode == KeyEvent.KEYCODE_F6) { if (event.action == KeyEvent.ACTION_UP) push(AlertsList.screen(this)); return true }
-        if (event.keyCode == KeyEvent.KEYCODE_F7) { if (event.action == KeyEvent.ACTION_UP) push(NewEpisodes.calendar(this)); return true }
-        if (event.keyCode == KeyEvent.KEYCODE_F8) { if (event.action == KeyEvent.ACTION_UP) push(Waiting.screen(this)); return true }
-        if (event.keyCode == KeyEvent.KEYCODE_F9) { if (event.action == KeyEvent.ACTION_UP) push(CheckOutList.screen(this)); return true }
-        if (event.keyCode == KeyEvent.KEYCODE_F10) { if (event.action == KeyEvent.ACTION_UP) push(NextList.screen(this)); return true }
-        if (event.keyCode == KeyEvent.KEYCODE_F11) { if (event.action == KeyEvent.ACTION_UP) push(Profiles.chooser(this)); return true }
-        if (event.keyCode == KeyEvent.KEYCODE_F12) { if (event.action == KeyEvent.ACTION_UP) push(SignIn.screen(this, true)); return true }
+        if (event.keyCode == KeyEvent.KEYCODE_F3) { if (event.action == KeyEvent.ACTION_UP) push(HealthScreen.screen(this)); return true }
+        if (event.keyCode == KeyEvent.KEYCODE_F4) { if (event.action == KeyEvent.ACTION_UP) push(SpeedScreen.screen(this)); return true }
+        if (event.keyCode == KeyEvent.KEYCODE_F5) { if (event.action == KeyEvent.ACTION_UP) push(DemoMenus.deviceCheck(this)); return true }
+        if (event.keyCode == KeyEvent.KEYCODE_F6) { if (event.action == KeyEvent.ACTION_UP) push(WhatsNewUi.screen(BuildConfig.VERSION_CODE)); return true }
+        if (event.keyCode == KeyEvent.KEYCODE_F7) { if (event.action == KeyEvent.ACTION_UP) push(StreamsSetup.screen(this)); return true }
+        if (event.keyCode == KeyEvent.KEYCODE_F8) { if (event.action == KeyEvent.ACTION_UP) push(RowsSetup.screen(this)); return true }
+        if (event.keyCode == KeyEvent.KEYCODE_F9) { if (event.action == KeyEvent.ACTION_UP) push(SetupWizard.screen(this)); return true }
+        if (event.keyCode == KeyEvent.KEYCODE_F10) { if (event.action == KeyEvent.ACTION_UP) push(Arrange.screen(this)); return true }
+        if (event.keyCode == KeyEvent.KEYCODE_F11) { if (event.action == KeyEvent.ACTION_UP) push(GamesScreen.screen(this)); return true }
+        if (event.keyCode == KeyEvent.KEYCODE_F12) { if (event.action == KeyEvent.ACTION_UP) push(Live.screen(this)); return true }
         if (event.keyCode == KeyEvent.KEYCODE_F1) { if (event.action == KeyEvent.ACTION_UP) { PosterHome.set(this, !PosterHome.on(this)); applyLook(); resetTo(Home.screen(this)) }; return true }
         // A game screen takes the arrows, OK and Play/Pause itself (Back still goes back).
         stack.lastOrNull()?.onKey?.let { handler ->
