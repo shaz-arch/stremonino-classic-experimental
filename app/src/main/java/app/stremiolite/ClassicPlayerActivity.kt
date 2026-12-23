@@ -353,7 +353,7 @@ class ClassicPlayerActivity : Activity() {
                         "ass" -> MimeTypes.TEXT_SSA
                         else -> MimeTypes.APPLICATION_SUBRIP
                     }
-                    SubFile(f, mime, sub.lang, Languages.name(sub.lang) + " · " + sub.addon + " #" + (index + 1), sub.addon)
+                    SubFile(f, mime, sub.lang, Languages.name(sub.lang) + " " + (index + 1) + " · " + sub.addon, sub.addon)
                 }.getOrNull()
                 if (config != null) configs += config
             }
@@ -437,7 +437,9 @@ class ClassicPlayerActivity : Activity() {
         val first = wanted == null
         if (first && last == "off") { wanted = ""; turnOff(p); say("subtitles are off for this title"); return }
         val i = when (val w = wanted) {
-            null -> SubtitlePick.choose(list.map { it.first }, last)
+            // The very track you picked for this film or episode, when it's here again; else by the rules.
+            null -> prefs(this).getString(titleKey() + ".exact", null)?.takeIf { it.startsWith("$video|") }?.let { e -> list.indexOfFirst { it.first.label == e.substringAfter('|') } }?.takeIf { it >= 0 }
+                ?: SubtitlePick.choose(list.map { it.first }, last)
             "" -> return
             else -> list.indexOfFirst { it.first.label == w }
         }
@@ -687,7 +689,7 @@ class ClassicPlayerActivity : Activity() {
         step("Remind me after", if (remindAfter == 0) "off" else "$remindAfter min" + if (remindEnd < 0) ", done" else "", { remind(r - 1) }, { remind(r + 1) })
         val fromStart = prefs.getBoolean("remindFromStart", false)
         fun flip() { prefs.edit().putBoolean("remindFromStart", !fromStart).apply(); setReminder(remindAfter) }
-        step("Counting from", if (fromStart) "when you started" else "when it's set", { flip() }, { flip() })
+        step("Counting from", if (fromStart) "the start" else "now", { flip() }, { flip() })
         if (video != null) {
             pick("Save this moment (or hold OK)") { addMoment() }
             for (m in moments) pick(PlayOutcome.clock(m.at) + "  saved") { jumpTo(m.at) }
@@ -710,7 +712,7 @@ class ClassicPlayerActivity : Activity() {
         head("On screen")
         val set = PlayerTimes.setOf(keptTimes)
         fun turnSet(by: Int) = keepTimes(hiddenTimes, PlayerTimes.keptFor(if (set < 0) 0 else turn(PlayerTimes.SETS, set, by)))
-        step("Times kept on screen", PlayerTimes.SETS.getOrElse(set) { "your own choice" }, { turnSet(-1) }, { turnSet(1) })
+        step("Keep on screen", PlayerTimes.SETS.getOrElse(set) { "your own choice" }, { turnSet(-1) }, { turnSet(1) })
         val dim = PlayerTimes.DIMS.indexOf(prefs.getInt("timesDim", 70)).coerceAtLeast(0)
         fun bright(i: Int) = prefs.edit().putInt("timesDim", PlayerTimes.DIMS[i.coerceIn(PlayerTimes.DIMS.indices)]).apply()
         step("Their brightness", "${PlayerTimes.DIMS[dim]}%", { bright(dim - 1) }, { bright(dim + 1) })
@@ -729,7 +731,8 @@ class ClassicPlayerActivity : Activity() {
         val p = player ?: return
         val track = t?.let { (g, i) -> textTracks(p).firstOrNull { it.second === g && it.third == i }?.first }
         wanted = if (t == null) "" else track?.label ?: ""
-        prefs(this).edit().putString(titleKey(), SubtitlePick.remember(if (t == null) null else track ?: SubtitlePick.Track("", true))).apply()
+        prefs(this).edit().putString(titleKey(), SubtitlePick.remember(if (t == null) null else track ?: SubtitlePick.Track("", true)))
+            .putString(titleKey() + ".exact", if (t == null) null else "$video|$wanted").apply()
         choose(t?.first, t?.second ?: 0, C.TRACK_TYPE_TEXT)
     }
 
