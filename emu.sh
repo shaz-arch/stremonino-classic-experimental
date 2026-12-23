@@ -7,9 +7,9 @@ k(){ for x in "$@"; do adb shell input keyevent $x; done; }
 adb shell settings put secure immersive_mode_confirmations confirmed
 adb shell pm grant $P android.permission.READ_EXTERNAL_STORAGE; adb shell pm grant $P android.permission.WRITE_EXTERNAL_STORAGE
 adb logcat -c
-adb shell am start -W -n $P/app.stremiolite.MainActivity; sleep 10; shot 01-code; touch linkdown; sleep 6; shot 02-cant-ask; rm linkdown
-adb shell am force-stop $P; adb shell am start -W -n $P/app.stremiolite.MainActivity; sleep 7; shot 03-new-code-after-restart; echo CODE1 > approve; sleep 8; shot 04-old-code-approved; rm approve
-adb shell pm clear $P; adb shell am start -W -n $P/app.stremiolite.MainActivity; sleep 5; k 20 20 20 20 20 20 20 20 20 20; k 23; sleep 2; shot 05-email; adb shell input text me@home.uk; sleep 1; k 66; sleep 2; shot 06-password; adb shell input text wrong; k 66; sleep 4; shot 07-refused; k 22 22; k 23; sleep 2; shot 08-again; k 66; sleep 2; adb shell input text word; sleep 1; k 4; sleep 1; k 20 20 20; sleep 1; shot 09-buttons; k 22 22; sleep 1; k 23; sleep 6; shot 10-in
+adb shell am start -W -n $P/app.stremiolite.MainActivity; sleep 15; shot 00-start; k 20; k 19
+n=0; for f in 132 133 134 135 136 137 138 139 140 141 142; do k $f; sleep 5; n=$((n+1)); shot $(printf "%02d" $n)-f$((f-130)); k 20 20; sleep 2; shot $(printf "%02d" $n)-f$((f-130))-b; k 4; sleep 1; done
+k 133; sleep 2; k 20 20 20 20 22; sleep 2; shot 20-deep; k 23; sleep 2; shot 21-entry; k 4; sleep 1; shot 22-back-same
 adb logcat -d > log.txt
 grep -E "FATAL|E/AndroidRuntime|OutOfMemory" -A12 log.txt | head -60 > shots/crash.txt; grep -iE "ExoPlaybackException|Caused by|ffmpeg" log.txt | head -20 > shots/player.txt; adb shell dumpsys meminfo $P > shots/mem.txt
 exit 0

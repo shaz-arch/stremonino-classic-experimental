@@ -84,7 +84,7 @@ class PosterTitle(app: MainActivity, private val item: Meta, private val textPag
 
     private fun wideOf(url: String) = when {
         url.startsWith("http") -> art.wide(url, "w780")
-        Regex("tt\\d+").matches(item.id) -> "https://images.metahub.space/background/medium/${item.id}/img"
+        Regex("tt\\d+").matches(item.id) -> "http://10.0.2.2:8000/p/bg.jpg"
         else -> ""
     }
 
