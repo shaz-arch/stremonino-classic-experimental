@@ -460,3 +460,6 @@ body.playing .app,body.playing .t-page{display:none!important}
 .a-cards{padding-top:10px;padding-bottom:12px}#detail:focus{outline:0!important}
 .t-down{position:absolute;left:64px;bottom:14px;color:var(--dim);font-size:16px}.has-episodes .t-down,.in-about .t-down{display:none}
 #detail #aLit{margin:0 64px}.in-episodes .t-down{display:block}
+
+/* A film has just closed and the app is opening afresh: black, not a flash of empty screens. */
+.s-screen.going{background:#000}.s-screen.going .l-in,.s-screen.going .s-scene{display:none}.s-screen.going .l-dark{opacity:1}

@@ -50,6 +50,7 @@ function look(){
 // ── The lights going down: 3, 2, 1, from the moment there's something to play ──
 var COUNT=3000,counting=null,rush=false,lightsUp=null;
 function lights(then){
+ makeRoom();
  var from=Date.now(),box=el('lights');box.className='';box.hidden=false;box.offsetWidth;box.className='go';el('finding').style.visibility='hidden';
  function tell(){var left=from+COUNT-Date.now();if(left<=30){then();return;}var n=String(Math.ceil(left/1000));if(el('lightsNumber').textContent!==n)el('lightsNumber').textContent=n;counting=setTimeout(tell,Math.min(left,100));}
  lightsUp=then;counting=1;tell();
@@ -109,7 +110,7 @@ function start(item){
  ui={from:resumeAt>0?resumeAt:-1,target:null,undo:null,undoUntil:0,choosing:false,visible:true,shownAt:Date.now(),panel:false,at:0,places:[],segs:[],skip:null,skipAt:0,shut:{},next:0,nextShut:false,still:false,early:false,away:false,delay:0,sub:null,audio:false,loading:true,stream:item,lastT:-1,lastTick:0,stuck:0,stalls:[],calmUntil:0,reopened:0,light:null,lightAt:0,lightShut:false,t0:Date.now(),t1:0,warmed:false};
  el('pTitle').textContent=ctx?ctx.title:item.name;el('pFacts').textContent=ctx&&ctx.facts||'';el('pLine').textContent=ctx?[epLine(),core.summary(item)+(item.provider?'  ·  '+item.provider:'')].filter(Boolean).join('   '):item.desc||'';
  el('pPanel').hidden=true;el('pBlack').className='p-black';screen.focus();
- var mine=++serial;pickSubtitle(item);
+ makeRoom();var mine=++serial;pickSubtitle(item);
  try{video.src=item.url;video.playbackRate=1;fit();video.load();quiet(video.play());}catch(e){broke('this browser can\'t open it');return;}
  clearTimeout(startTimer);startTimer=setTimeout(function(){if(serial===mine&&mode==='player'&&video.readyState<2)broke('it never started');},30000);
  clearInterval(ticker);ticker=setInterval(tick,500);
@@ -145,8 +146,11 @@ function rests(on){var c=window.StremoninoCatalogue;if(c&&c.rest)c.rest(on);}
 function save(done){if(!ctx||!active||active.test||!isFinite(video.duration)||!started)return;if(!done&&guard>0&&video.currentTime<guard-2)return;guard=0;media.save(ctx,video.currentTime,video.duration,done);lastSaved=video.currentTime;}
 function sendPlace(){if(playedHere&&real())carry.left(ctx);playedHere=0;}
 function changed(){if(window.StremoninoRefreshContinue)window.StremoninoRefreshContinue();}
+function room(){return window.StremoninoRoom;}
+/** As the lights go down, so what's behind has gone by the time the film needs its place. Your place is read first. */
+function makeRoom(){if(ctx&&!ctx.demo&&room()&&!(active&&active.test))room().clear();}
 function leave(text){
- if(!mode)return;if(ui&&!ui.done)save(false);sendPlace();if(cancelFind)cancelFind();cancelFind=null;dark();clearMedia();mode='';screen.hidden=true;drawer.hidden=true;drawer.className='s-screen';found=[];subs=[];stops=[];saidWhy='';ctx=null;nextFn=null;cover(false);unfull();rests(false);changed();if(app())app().refocus();if(text)say(text);
+ if(!mode)return;var fresh=room()&&room().cleared()&&ctx&&{id:ctx.metaId||ctx.id,type:ctx.type,name:ctx.title,poster:ctx.poster||'',year:''};if(ui&&!ui.done)save(false);sendPlace();if(cancelFind)cancelFind();cancelFind=null;dark();clearMedia();mode='';screen.hidden=true;drawer.hidden=true;drawer.className='s-screen';found=[];subs=[];stops=[];saidWhy='';ctx=null;nextFn=null;if(fresh){el('lights').hidden=false;drawer.hidden=false;el('streamDrawer').hidden=true;el('finding').hidden=true;drawer.className='s-screen going';room().back(fresh,text);return;}cover(false);unfull();rests(false);changed();if(app())app().refocus();if(text)say(text);
 }
 // ── Moving through it ──────────────────────────────────────────────────
 function length(){return isFinite(video.duration)&&video.duration>0?video.duration:0;}
@@ -201,13 +205,13 @@ function keepSmooth(){
 var LIVE='stw-live'+(window.StremoninoSuffix||''),liveAt=0;
 function noteLive(now){
  if(now-liveAt<10000||!real()||!started)return;liveAt=now;
- try{localStorage.setItem(LIVE,JSON.stringify({at:now,id:ctx.id,meta:ctx.metaId,type:ctx.type,name:ctx.title,code:code(),t:video.currentTime,mbps:Math.round(core.mbps(active,mins())*10)/10,what:core.summary(active)}));}catch(e){}
+ try{localStorage.setItem(LIVE,JSON.stringify({at:now,id:ctx.id,meta:ctx.metaId,type:ctx.type,name:ctx.title,code:code(),t:video.currentTime,ran:Math.round((now-ui.t0)/1000),mbps:Math.round(core.mbps(active,mins())*10)/10,what:core.summary(active)}));}catch(e){}
 }
 function dropLive(){liveAt=0;try{localStorage.removeItem(LIVE);}catch(e){}}
 /** At the start: offers the film that was cut short, in a lighter copy. The TV switched off looks the same, so it asks. */
 function cutShort(){
  var x=null,tries=0;try{x=JSON.parse(localStorage.getItem(LIVE)||'null');}catch(e){}dropLive();
- if(!x||!x.meta||Date.now()-x.at>1200000||!(x.t>30))return;
+ if(!x||!x.meta||Date.now()-x.at>1200000||!(x.t>30))return;core.closed(true);try{localStorage.setItem('stw-cut',JSON.stringify({name:x.name+(x.code?' '+x.code:''),what:x.what,mbps:x.mbps,t:x.t,ran:x.ran||0}));}catch(e){}
  (function ready(){
   if(mode)return;var a=window.StremoninoAccount;if(a&&a.state().busy&&++tries<40){setTimeout(ready,500);return;}
   function on(){window.StremoninoApp.open({id:x.meta,type:x.type,name:x.name},null,x.type==='series'?x.id:null,true);}

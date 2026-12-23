@@ -26,7 +26,7 @@ function named(acc){
  if(!auto.test(theirs)&&(when>at||auto.test(mine)||when===at&&!at)){if(theirs.slice(0,24)!==mine)save('stw-name-'+base,theirs.slice(0,24));if(when>at)save('stw-named-'+base,when);return null;}
  return !auto.test(mine)&&(at>when||auto.test(theirs))?mine:null;
 }
-var options={limit:[0,1080,720,2160],size:[0,2,5,10,20,40],binge:['Off','Ask','Auto'],follow:['Manual','On playback'],theme:['Amber','Ocean','Forest','Rose'],clock:['Off','On'],scale:[100,125,150,80],skip:[0,30,60,90,120],fit:['Fit','Fill','Stretch'],intros:['Off','On'],slide:['Auto','On','Off']};
+var options={limit:[0,1080,720,2160],size:[0,2,5,10,20,40],binge:['Off','Ask','Auto'],follow:['Manual','On playback'],theme:['Amber','Ocean','Forest','Rose'],clock:['Off','On'],scale:[100,125,150,80],skip:[0,30,60,90,120],fit:['Fit','Fill','Stretch'],intros:['Off','On'],slide:['Auto','On','Off'],room:['Auto','On','Off']};
 var prefs=read('stw-options'+suffix,{});
 if(typeof prefs!=='object'||Array.isArray(prefs))prefs={};
 function get(k){var a=options[k];return a.indexOf(prefs[k])<0?a[0]:prefs[k];}
@@ -80,6 +80,11 @@ function ceiling(v){if(v>0)save('stw-heavy',{v:Math.max(4,Math.round(v*10)/10),a
 // A browser holds part of the film in memory: 30 Mb/s takes twice the room of 6, and a TV closes an app that takes too
 // much. So up to 1080p a copy past EASY gives way to a lighter one; what this TV was seen to struggle with lowers it further.
 var EASY=12;
+/** This TV has closed the app on a film in the last month: lighter copies still. */
+function closed(yes){if(yes)save('stw-closed',Date.now());var t=Number(read('stw-closed',0));return t>0&&Date.now()-t<2592000000;}
+/** A television's own browser, as it calls itself. */
+function tv_(){return typeof navigator!=='undefined'&&/VIDAA|Hisense|HE_DTV|Smart-?TV|Tizen|Web0S|NetCast|BRAVIA|AFT[A-Z]/i.test(navigator.userAgent||'');}
+function easy(){return closed()?6:tv_()?8:EASY;}
 /** Too much for a TV's browser to keep up with for a whole film. */
 function heavy(x,mins){var r=mbps(x,mins),c=ceiling();return r>(x.quality>1080?25:18)||c>0&&r>c;}
 /**
@@ -119,7 +124,7 @@ function device(x){return {known:true,fourK:true,hdr10:verdict('hdr')==='yes',do
 var DOUBT={dv:130,hdr:25,ten:10,hevc:6,av1:20};
 function tv(x,mins){
  var v=sees(x),r=mbps(x,mins),c=ceiling(),n=v==='no'?400:v==='yes'?0:DOUBT[kind(x)]||0;if(silent(x))n+=160;if(blind(x)&&v!=='yes')n+=300;
- if(x.quality>1080)n+=r?Math.max(0,r-20)*6:60;else if(!r&&said(x).source==='REMUX')n+=80;if(c&&r>c)n+=60+(r-c)*8;if(!(x.quality>1080)&&r>EASY)n+=(r-EASY)*5;return n;
+ if(x.quality>1080)n+=r?Math.max(0,r-20)*6:60;else if(!r&&said(x).source==='REMUX')n+=80;if(c&&r>c)n+=60+(r-c)*8;if(!(x.quality>1080)&&r>easy())n+=(r-easy())*5;return n;
 }
 function rank(items,prior,mins){
  mins=mins||110;var seen=Object.create(null),fav=groups().toLowerCase().split(',').map(function(x){return x.trim();}).filter(Boolean);
@@ -152,5 +157,5 @@ function applyCode(raw){
  if(!portable.every(function(k,i){var value=options[k][Number(s.charAt(i+2))];if(value===undefined)return false;next[k]=value;return true;}))return false;
  if(!save('stw-options'+suffix,next))return false;prefs=next;return true;
 }
-window.StremoninoCore={named:named,subtitles:subtitles,wrong:function(video,x){return B.wrong(video,said(x));},types:TYPES,kind:kind,typeKey:typeKey,video:video,verdict:verdict,sees:sees,breaks:breaks,report:report,minutes:minutes,mbps:mbps,ceiling:ceiling,heavy:heavy,marks:marks,mark:mark,unmark:unmark,code:code,applyCode:applyCode,profile:profile,slot:slot,base:base,ending:ending,sub:sub,subs:subs,keepSub:keepSub,dropSubs:dropSubs,select:select,rename:rename,get:get,set:set,step:step,release:release,out:out,silent:silent,blind:blind,summary:summary,language:language,cycle:cycle,groups:groups,list:list,has:has,toggle:toggle,size:size,rank:rank,matches:matches,languages:Object.keys(languages)};
+window.StremoninoCore={closed:closed,isTV:tv_,named:named,subtitles:subtitles,wrong:function(video,x){return B.wrong(video,said(x));},types:TYPES,kind:kind,typeKey:typeKey,video:video,verdict:verdict,sees:sees,breaks:breaks,report:report,minutes:minutes,mbps:mbps,ceiling:ceiling,heavy:heavy,marks:marks,mark:mark,unmark:unmark,code:code,applyCode:applyCode,profile:profile,slot:slot,base:base,ending:ending,sub:sub,subs:subs,keepSub:keepSub,dropSubs:dropSubs,select:select,rename:rename,get:get,set:set,step:step,release:release,out:out,silent:silent,blind:blind,summary:summary,language:language,cycle:cycle,groups:groups,list:list,has:has,toggle:toggle,size:size,rank:rank,matches:matches,languages:Object.keys(languages)};
 }());

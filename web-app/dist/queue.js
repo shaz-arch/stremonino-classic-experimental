@@ -29,6 +29,8 @@ function set(records){
 function update(r){if(!ready||!r||TYPES[r.type]!==1)return;var i=info(r);infos=infos.filter(function(x){return x.id!==i.id;});infos.push(i);byId[i.id]=i;version++;}
 /** Records just read or saved, taken in without fetching everything again. */
 function absorb(recs){if(!ready)return;recs.forEach(function(r){if(r&&typeof r._id==='string'&&r._id.indexOf('stremiolite:')===0)hidden[r._id]=r;else update(r);});version++;}
+/** Only your settings and saved moments are kept while a film plays. */
+function slim(){last=null;lastFor='';var keep=Object.create(null);['stremiolite:settings','stremiolite:moments'].forEach(function(k){if(hidden[k])keep[k]=hidden[k];});hidden=keep;infos=[];byId=Object.create(null);shows=Object.create(null);version++;}
 function known(id){return !!hidden[id]||!!byId[id];}
 /** Where one title sits: what the title page's buttons say. */
 function title(id,type,now){
@@ -85,7 +87,7 @@ function lineDay(line,now){
 }
 /** Keeps a show's episode dates (from its page), for the calendar and "next episode" lines. */
 function keepShow(id,meta,now){
- if(!meta||!Array.isArray(meta.videos)){shows[id]={at:now,failed:true,eps:[],ended:false};return shows[id];}
+ if(!meta||!Array.isArray(meta.videos)){shows[id]={at:now,failed:true,eps:[],ended:false};version++;return shows[id];}
  var from=dayKey(new Date(now-45*DAY)),today=dayKey(new Date(now)),seen=Object.create(null);
  var eps=meta.videos.map(function(v){return v&&{id:text(v.id),s:num(v.season),e:num(v.episode===undefined?v.number:v.episode),day:text(v.released||v.firstAired,10),title:text(v.title||v.name,120)};}).filter(function(v){if(!v||!v.id||v.s<1||v.day.length!==10||v.day<from||seen[v.id])return false;seen[v.id]=true;return true;}).sort(function(a,b){return a.day<b.day?-1:a.day>b.day?1:a.s-b.s||a.e-b.e;});
  var old=eps.filter(function(v){return v.day<=today;}).slice(-40),next=eps.filter(function(v){return v.day>today;}).slice(0,40);
@@ -96,7 +98,13 @@ function nextEpisode(id,now){var s=shows[id],today=dayKey(new Date(now));return 
 function item(id,type,name,year,line,title,extra){var o={id:id,type:type,name:name,year:year||'',line:line||'',titleId:title||id};if(extra)Object.keys(extra).forEach(function(k){o[k]=extra[k];});return o;}
 function clockHour(h){h=(h%24+24)%24;return h===0?'midnight':h===12?'noon':h<12?h+'am':h-12+'pm';}
 /** Everything the Basket shows. [local]: this TV's own playback history. */
+/** The whole Basket put together, once: the screens all ask for it, and a big library is a lot to go through each time. */
+var last=null,lastFor='';
 function read(local,now){
+ now=now||Date.now();var l=local||[],n=0;l.forEach(function(h){n+=(h.updated||0)%1e9;});var s=window.StremoninoShared,k=[version,s&&s.stamp?s.stamp():0,l.length,n,Math.floor(now/60000)].join('|');
+ if(k!==lastFor){last=null;last=gather(local,now);lastFor=k;}return last;
+}
+function gather(local,now){
  now=now||Date.now();var map=merged(local),all=Object.keys(map).map(function(k){return map[k];}),st=checks(now);
  var going=all.filter(function(i){return i.continuing;}).sort(function(a,b){return b.updated-a.updated;}),cont=Object.create(null),seen=Object.create(null);
  going.forEach(function(i){cont[i.id]=true;});all.forEach(function(i){if(i.filmWatched)seen[i.id]=true;});
@@ -184,5 +192,5 @@ function status(k,f){
  if(k==='CHECKOUT'){var ok=count(function(i){return i.plays;}),known=count(function(i){return i.known;});return [ok?ok+' play now':'',known-ok?(known-ok)+' to wait for':'',n-known?(n-known)+' not checked lately':''].filter(Boolean).join(' · ');}
  return plural(n,'title');
 }
-window.StremoninoQueue={settings:settings,key:key,memberships:memberships,lists:lists,listOrder:listOrder,moments:moments,set:set,absorb:absorb,known:known,title:title,left:left,clock:clock,update:update,clear:clear,ready:function(){return ready;},version:function(){return version;},read:read,billboard:billboard,status:status,keepShow:keepShow,showDates:showDates,dayKey:dayKey,dayName:dayName};
+window.StremoninoQueue={slim:slim,settings:settings,key:key,memberships:memberships,lists:lists,listOrder:listOrder,moments:moments,set:set,absorb:absorb,known:known,title:title,left:left,clock:clock,update:update,clear:clear,ready:function(){return ready;},version:function(){return version;},read:read,billboard:billboard,status:status,keepShow:keepShow,showDates:showDates,dayKey:dayKey,dayName:dayName};
 }());

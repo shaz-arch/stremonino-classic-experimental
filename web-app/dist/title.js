@@ -134,14 +134,14 @@ function drawAbout(){
 }
 function likePictures(){if(about)kit.fetchPictures(el('aCards'),like-3,like+8);}
 /** Asked a moment after the page opens, so its own pictures and episodes come first. */
-var lookup=null;
+var lookup=null,looked=false;
 function lookFor(){
- clearTimeout(lookup);liked=[];like=0;scores=null;likeNote='';if(!queue.ready()||m.type!=='movie'&&m.type!=='series')return;var mine=token;likeNote='Finding similar titles…';
+ clearTimeout(lookup);liked=[];like=0;scores=null;likeNote='';looked=queue.ready();if(!queue.ready()||m.type!=='movie'&&m.type!=='series')return;var mine=token;likeNote='Finding similar titles…';
  lookup=setTimeout(function(){if(token!==mine)return;function got(){if(token===mine&&about)drawAbout();}extra.ratings(m,function(e,r){if(token===mine&&!e){scores=r;got();}});
   extra.similar(m,function(e,l){if(token!==mine)return;liked=l||[];likeNote=e||(liked.length?'':'Nothing similar found.');got();});},900);
 }
 function toAbout(){at='about';showEpisodes(false);showAbout(true);var r=el('aCards');if(r.children[like])r.children[like].focus();else{page.setAttribute('tabindex','-1');page.focus();}return true;}
-function redraw(){if(!m||page.hidden)return;drawTop();if(seasons.length)drawCards();if(about)drawAbout();}
+function redraw(){if(!m||page.hidden)return;if(loaded&&!looked&&queue.ready())lookFor();drawTop();if(seasons.length)drawCards();if(about)drawAbout();}
 // ── The actions ────────────────────────────────────────────────────────
 function save(op,value,said,then){
  var mine=token,t=entry();say('Saving…');account.edit(op,t,value,function(err){say(err||said);if(token===mine)redraw();if(!err&&then)then();});

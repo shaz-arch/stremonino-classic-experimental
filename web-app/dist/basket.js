@@ -165,7 +165,12 @@ function draw(focus){
  if(!folder&&rowOf('billboard'))turner=setInterval(function(){var r=rowOf('billboard');if(on&&r&&!held&&home.getClientRects().length&&scroll.scrollTop<200)r.turn(1,false);},10000);
  sign=signature();
 }
-function signature(){return JSON.stringify([queue.ready(),window.StremoninoCatalogue.libraryState(),data&&data.folders,data&&data.calendar,saved().length,loading,problem]);}
+/** A mark that changes when what's shown would. Only a number of it is kept: written out, a big library is megabytes each time. */
+function signature(){
+ var n=5381;function add(x){var s=JSON.stringify(x)||'',i;for(i=0;i<s.length;i++)n=(n*33^s.charCodeAt(i))|0;}
+ add([queue.ready(),window.StremoninoCatalogue.libraryState(),saved().length,loading,problem]);if(!data)return n;add(data.calendar);
+ Object.keys(data.folders).forEach(function(k){var a=data.folders[k];add([k,a.length]);a.slice(0,Math.max(60,folder?limit:0)).forEach(add);});return n;
+}
 function rowOf(key){for(var i=0;i<rows.length;i++)if(rows[i].key===key)return rows[i];return null;}
 function rowIndex(){for(var i=0;i<rows.length;i++)if(rows[i].key===at.row)return i;return -1;}
 /** Pictures for the rows around the remote. */
@@ -224,5 +229,5 @@ function dates(){
 setInterval(function(){if(on&&home.getClientRects().length&&Date.now()-pulledAt>300000)pull(false);},60000);
 function show(focus){on=true;home.hidden=false;held=false;if(folder&&!focus)folder=null;draw(!!focus);if(queue.ready()&&Date.now()-pulledAt>120000)pull(false);dates();window.StremoninoShared.refresh(false,function(){changed();});}
 function hide(){on=false;home.hidden=true;folder=null;clearInterval(turner);turner=null;}
-window.StremoninoBasket={show:show,hide:hide,changed:changed,refocus:function(){if(on&&signature()){data=queue.read(window.StremoninoMedia.raw(),Date.now());if(signature()!==sign)draw(false);}return refocus();},key:key,loaded:function(){pulledAt=Date.now();}};
+window.StremoninoBasket={slim:function(){on=false;clearInterval(turner);turner=null;data=null;rows=[];sign='';spots=Object.create(null);},show:show,hide:hide,changed:changed,refocus:function(){if(on&&signature()){data=queue.read(window.StremoninoMedia.raw(),Date.now());if(signature()!==sign)draw(false);}return refocus();},key:key,loaded:function(){pulledAt=Date.now();}};
 }());
