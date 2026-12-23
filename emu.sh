@@ -9,12 +9,12 @@ adb shell pm grant $P android.permission.READ_EXTERNAL_STORAGE; adb shell pm gra
 adb shell touch /sdcard/oldsubs; adb shell chmod 777 /sdcard/oldsubs
 adb logcat -c
 adb shell am start -W -n $P/app.stremiolite.MainActivity; sleep 15
-k 22; k 23; sleep 5; k 23; sleep 12; shot 01-old-start; sleep 1; shot 01b; k 4; k 4; sleep 3; k 4; sleep 2
-k 23; sleep 12; shot 02-old-resumed; sleep 1; shot 02b; sleep 5; shot 02c; k 4; k 4; sleep 3; k 4; sleep 2
 adb shell rm /sdcard/oldsubs
-k 23; sleep 12; shot 03-new-resumed; sleep 1; shot 03b; sleep 5; shot 03c
-k 22; sleep 4; shot 04-after-jump; sleep 1; shot 04b
-k 20; sleep 1; k 20; sleep 1; k 20 20; sleep 1; k 23; sleep 3; shot 05-picked-again; k 4; sleep 6; shot 05b
+k 22; k 23; sleep 5; k 23; sleep 8; shot 01-says-which; k 22 22 22 22 22 22 22 22; sleep 5; k 4; k 4; sleep 1; k 4; sleep 3; k 4; sleep 2
+k 23; sleep 12; k 20; sleep 1; k 20; sleep 1; for x in 1 2 3 4 5 6; do k 20; done; sleep 1; shot 02-at; k 20 20; k 22; sleep 1; shot 03-reminder
+for x in 1 2 3 4 5; do k 20; done; k 21; sleep 1; shot 04-kept-all; k 4; sleep 2; shot 05-controls; sleep 5; shot 06-dimmed
+k 20; k 20; sleep 1; for x in $(seq 1 14); do k 20; done; k 21 21 21 21; sleep 1; shot 07-brightness; k 4; sleep 7; shot 08-dimmer
+k 20; k 20; k 20; k 20; k 20; k 23; sleep 2; shot 09-picked-second; k 4; k 4; k 4; sleep 1; k 4; sleep 3; k 4; sleep 2; k 23; sleep 9; shot 10-second-again
 adb logcat -d | grep -i "ClassicPlayerAudio" -A8 | tail -40 > shots/report.txt
 adb logcat -d > log.txt
 grep -E "FATAL|E/AndroidRuntime|OutOfMemory" -A12 log.txt | head -60 > shots/crash.txt; grep -iE "ExoPlaybackException|Caused by" log.txt | head -20 > shots/player.txt; adb shell dumpsys meminfo $P > shots/mem.txt
