@@ -13,7 +13,7 @@ import java.util.concurrent.ConcurrentHashMap
  */
 object WhereToWatch {
     const val KEY_PAGE = "https://www.themoviedb.org/settings/api"
-    private const val API = "http://10.0.2.2:8000/tmdb"
+    private const val API = "https://api.themoviedb.org/3"
     private const val KEEP_MS = 24 * 3600_000L
 
     /** [released]: label → value lines, e.g. "UK cinemas" → "27 Nov 2026". */

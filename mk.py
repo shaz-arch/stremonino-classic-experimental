@@ -69,3 +69,7 @@ for i in range(80):
     json.dump({"subtitles":[{"id":"1","lang":"eng","url":"http://10.0.2.2:8000/right.srt"},{"id":"2","lang":"eng","url":"http://10.0.2.2:8000/right.srt?2"}]},open("media/subtitles/movie/tt80%05d.json"%i,"w"))
 man["resources"]=[r for r in man["resources"] if r!="subtitles"]+["subtitles"]; man["name"]="Stremonino streams"
 json.dump(man,open("media/manifest.json","w")); json.dump({"addons":[{"transportUrl":"http://10.0.2.2:8000/manifest.json","transportName":"http","manifest":man}]},open("media/addons.json","w"))
+
+shutil.copy("testmedia/big.mkv","media/big.mkv"); open("media/big.mkv","ab").write(b"\xec\x01"+(v).to_bytes(7,"big")+bytes(v))
+for i,u in ((10,"big.mkv"),(11,"film.mkv?slow")):
+    f="media/stream/movie/tt80%05d.json"%i; o=json.load(open(f)); o["streams"][0]["url"]="http://10.0.2.2:8000/"+u; json.dump(o,open(f,"w"))
