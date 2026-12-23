@@ -41,21 +41,33 @@ function look(){
   if(mode==='player'){if(ui)ui.panel&&drawPanel();lateSubtitle();return;}
   if(mode==='streams'){drawStreams();return;}if(mode!=='finding')return;
   el('findStatus').textContent=found.length?found.length+' found'+(done?'':' so far')+'…':done?'':'Finding streams…';
-  // The count starts with the first stream worth playing, so a slow add-on doesn't hold the film up; whichever is best when it ends is the one.
-  if(best&&!rush){if(!counting)lights(go);}else if(done||r.streamsIn){dark();go();}else if(best&&!early)early=setTimeout(go,2500);
+  // The count starts with the first stream worth playing, so a slow add-on doesn't hold the film up. The best so far opens behind it as soon as every add-on has answered, or a little way in.
+  if(best&&!rush&&!under)lights();if(done||r.streamsIn)go();else if(best&&!early)early=setTimeout(go,rush?2500:PICK);
  }
- function go(){dark();early=null;if(mode!=='finding'||ctx!==wanted)return;if(!playBest())choose(found.length?'Play best left them all out. Choose one yourself, or change its limits in You › Streams.':'');}
- early=null;var done=false;cancelFind=media.resolve(ctx,function(r){done=true;cancelFind=null;result=r;r.finished=true;got(r,true);},function(r){if(!done)got(r,false);})||null;if(done)cancelFind=null;
+ function go(){clearTimeout(early);early=null;if(mode!=='finding'||ctx!==wanted)return;if(!playBest())choose(found.length?'Play best left them all out. Choose one yourself, or change its limits in You › Streams.':'');}
+ early=null;pickNow=go;var done=false;cancelFind=media.resolve(ctx,function(r){done=true;cancelFind=null;result=r;r.finished=true;got(r,true);},function(r){if(!done)got(r,false);})||null;if(done)cancelFind=null;
 }
 // ── The lights going down: 3, 2, 1, from the moment there's something to play ──
-var COUNT=3000,counting=null,rush=false,lightsUp=null;
-function lights(then){
+// The film opens behind them, so everything is loaded by the end of the count and it plays at once. Not there yet: the ring goes round until it is.
+var COUNT=3000,PICK=900,counting=null,rush=false,under=null,pickNow=null;
+/** OK: no waiting for the rest of the count, nor for more streams. */
+function hurry(){under.hurry=true;if(mode==='finding'&&pickNow&&best)pickNow();}
+function lights(){
  makeRoom();
- var from=Date.now(),box=el('lights');box.className='';box.hidden=false;box.offsetWidth;box.className='go';el('finding').style.visibility='hidden';
- function tell(){var left=from+COUNT-Date.now();if(left<=30){then();return;}var n=String(Math.ceil(left/1000));if(el('lightsNumber').textContent!==n)el('lightsNumber').textContent=n;counting=setTimeout(tell,Math.min(left,100));}
- lightsUp=then;counting=1;tell();
+ var box=el('lights'),shut=null;under={from:Date.now(),asked:false,hurry:false};shut=under;box.className='';box.hidden=false;box.offsetWidth;box.className='go';el('finding').style.visibility='hidden';
+ function put(id,t){if(el(id).textContent!==t)el(id).textContent=t;}
+ function tell(){
+  if(under!==shut)return;var now=Date.now(),left=shut.hurry?0:shut.from+COUNT-now,late=left<=30;put('lightsNumber',late?'':String(Math.ceil(left/1000)));
+  if(late){
+   if(ui&&mode==='player'&&shut.asked!==serial){shut.asked=serial;quiet(video.play());if(under!==shut)return;}
+   if(now-shut.from>COUNT+400||shut.hurry){if(box.className!=='go l-wait')box.className='go l-wait';put('lightsWord','Nearly ready');}
+   if(now-shut.from>12000)put('lightsLine','Taking longer than usual · Back to stop');
+  }
+  counting=setTimeout(tell,late?100:Math.min(left,100));
+ }
+ put('lightsWord','Lights down');put('lightsLine','');tell();
 }
-function dark(){clearTimeout(counting);clearTimeout(early);counting=null;lightsUp=null;el('lights').hidden=true;el('lights').className='';el('finding').style.visibility='';}
+function dark(){clearTimeout(counting);clearTimeout(early);counting=null;early=null;under=null;el('lights').hidden=true;el('lights').className='';el('finding').style.visibility='';if(mode==='player'){el('sceneArt').removeAttribute('src');drawer.hidden=true;}}
 /** The running time: what the video says once it's open, else the title's. */
 function mins(){return ui&&started&&length()?length()/60:ctx&&ctx.minutes||(ctx&&ctx.type==='series'?45:110);}
 function ranked(){return core.rank(found,ctx&&ctx.metaId?core.release(ctx.metaId):null,mins()).filter(function(x){return !failed[x.url]&&!(ctx&&core.wrong(ctx.id,x));});}
@@ -68,7 +80,7 @@ function warm(c){media.early(c,function(r){
 /** The best stream left, up to four before asking you. */
 function playBest(){var a=ranked();if(!a.length||tries>=4)return false;tries++;chain=true;start(a[0]);return true;}
 function choose(text){
- mode='streams';chain=false;if(ctx&&!el('sceneArt').getAttribute('src'))scene();best=ranked()[0]||null;stops=[];screen.hidden=true;drawer.hidden=false;el('finding').hidden=true;el('streamDrawer').hidden=false;drawStreams(text);
+ mode='streams';dark();chain=false;if(ctx&&!el('sceneArt').getAttribute('src'))scene();best=ranked()[0]||null;stops=[];screen.hidden=true;drawer.hidden=false;el('finding').hidden=true;el('streamDrawer').hidden=false;drawStreams(text);
 }
 // ── The list of streams ────────────────────────────────────────────────
 var stops=[],spot=0,saidWhy='';
@@ -101,17 +113,17 @@ function streamKey(k){
  if(stops[n])stops[n].focus();
 }
 function resumeFilm(){drawer.hidden=true;drawer.className=drawer.className.replace(' over','');mode='player';screen.focus();video.play&&quiet(video.play());showBar();}
-function quiet(p){if(p&&p.catch)p.catch(function(){if(mode==='player'){note('press OK to play');showBar();}});}
+function quiet(p){if(p&&p.catch)p.catch(function(e){if(mode==='player'){if(under){if(e&&e.name==='AbortError')return;dark();}note('press OK to play');showBar();}});}
 // ── Starting a stream ──────────────────────────────────────────────────
 function start(item){
  var same=ui&&active&&mode!=='finding',at=same&&isFinite(video.currentTime)?video.currentTime:0;if(same)save(false);
- clearMedia();el('sceneArt').removeAttribute('src');drawer.hidden=true;drawer.className='s-screen';screen.hidden=false;mode='player';active=item;started=false;retried=false;lastSaved=0;var h=ctx&&!ctx.demo&&!item.test?media.find(ctx):null;
+ clearMedia();if(!under){el('sceneArt').removeAttribute('src');drawer.hidden=true;}drawer.className='s-screen';screen.hidden=false;mode='player';active=item;started=false;retried=false;lastSaved=0;var h=ctx&&!ctx.demo&&!item.test?media.find(ctx):null;
  resumeAt=at||(h&&!h.completed&&!h.nextUp&&h.duration-h.position>3?h.position:0);guard=resumeAt;
  ui={from:resumeAt>0?resumeAt:-1,target:null,undo:null,undoUntil:0,choosing:false,visible:true,shownAt:Date.now(),panel:false,at:0,places:[],segs:[],skip:null,skipAt:0,shut:{},next:0,nextShut:false,still:false,early:false,away:false,delay:0,sub:null,audio:false,loading:true,stream:item,lastT:-1,lastTick:0,stuck:0,stalls:[],calmUntil:0,reopened:0,light:null,lightAt:0,lightShut:false,t0:Date.now(),t1:0,warmed:false};
  el('pTitle').textContent=ctx?ctx.title:item.name;el('pFacts').textContent=ctx&&ctx.facts||'';el('pLine').textContent=ctx?[epLine(),core.summary(item)+(item.provider?'  ·  '+item.provider:'')].filter(Boolean).join('   '):item.desc||'';
  el('pPanel').hidden=true;el('pBlack').className='p-black';screen.focus();
  makeRoom();var mine=++serial;pickSubtitle(item);
- try{video.src=item.url;video.playbackRate=1;fit();video.load();quiet(video.play());}catch(e){broke('this browser can\'t open it');return;}
+ try{video.src=item.url;video.playbackRate=1;fit();video.preload='auto';video.load();if(!under)quiet(video.play());}catch(e){broke('this browser can\'t open it');return;}
  clearTimeout(startTimer);startTimer=setTimeout(function(){if(serial===mine&&mode==='player'&&video.readyState<2)broke('it never started');},30000);
  clearInterval(ticker);ticker=setInterval(tick,500);
  if(ctx&&ctx.type==='series'&&!ctx.demo&&skips)skips.find(ctx.id,function(a){if(serial===mine&&ui){ui.segs=a;draw();}});draw();
@@ -133,11 +145,11 @@ function placeholder(){
 }
 /** How long each part of starting took, for You › Checks. */
 function timed(){
- if(retried||!ui.t1||!active||active.test)return;var now=Date.now(),o={name:ctx?ctx.title+(code()?' '+code():''):'',find:begun?Math.max(0,ui.t0-begun):0,open:ui.t1-ui.t0,go:now-ui.t1,from:ui.from>0,what:core.summary(active)};begun=0;
+ if(retried||!ui.t1||!active||active.test)return;var now=Date.now(),o={name:ctx?ctx.title+(code()?' '+code():''):'',find:begun?Math.max(0,ui.t0-begun):0,open:ui.t1-ui.t0,go:under?Math.max(0,now-under.from-(under.hurry?0:COUNT)):now-ui.t1,under:!!under,from:ui.from>0,what:core.summary(active)};begun=0;
  try{localStorage.setItem('stw-started',JSON.stringify(o));}catch(e){}
 }
 function played(){
- if(mode!=='player'||!ui)return;clearTimeout(startTimer);ui.loading=false;if(!started){started=true;rests(true);timed();el('pBlack').className='p-black off';ui.shownAt=Date.now();}
+ if(mode!=='player'||!ui)return;if(under&&under.asked!==serial)return;clearTimeout(startTimer);ui.loading=false;if(!started){started=true;rests(true);timed();dark();el('pBlack').className='p-black off';ui.shownAt=Date.now();}
  if(!playedHere)playedHere=Date.now();if(active&&!active.test&&ctx){carry.playing(ctx);if(ctx.metaId&&!ctx.demo&&active.provider)core.release(ctx.metaId,active);}draw();
 }
 // ── Your place ─────────────────────────────────────────────────────────
@@ -150,7 +162,7 @@ function room(){return window.StremoninoRoom;}
 /** As the lights go down, so what's behind has gone by the time the film needs its place. Your place is read first. */
 function makeRoom(){if(ctx&&!ctx.demo&&room()&&!(active&&active.test))room().clear();}
 function leave(text){
- if(!mode)return;var fresh=room()&&room().cleared()&&ctx&&{id:ctx.metaId||ctx.id,type:ctx.type,name:ctx.title,poster:ctx.poster||'',year:''};if(ui&&!ui.done)save(false);sendPlace();if(cancelFind)cancelFind();cancelFind=null;dark();clearMedia();mode='';screen.hidden=true;drawer.hidden=true;drawer.className='s-screen';found=[];subs=[];stops=[];saidWhy='';ctx=null;nextFn=null;if(fresh){el('lights').hidden=false;drawer.hidden=false;el('streamDrawer').hidden=true;el('finding').hidden=true;drawer.className='s-screen going';room().back(fresh,text);return;}cover(false);unfull();rests(false);changed();if(app())app().refocus();if(text)say(text);
+ if(!mode)return;var fresh=room()&&room().cleared()&&ctx&&{id:ctx.metaId||ctx.id,type:ctx.type,name:ctx.title,poster:ctx.poster||'',year:''};if(ui&&!ui.done)save(false);sendPlace();if(cancelFind)cancelFind();cancelFind=null;dark();clearMedia();mode='';screen.hidden=true;drawer.hidden=true;drawer.className='s-screen';found=[];subs=[];stops=[];saidWhy='';ctx=null;nextFn=null;if(fresh){el('lights').className='going';el('lights').hidden=false;drawer.hidden=false;el('streamDrawer').hidden=true;el('finding').hidden=true;drawer.className='s-screen going';room().back(fresh,text);return;}cover(false);unfull();rests(false);changed();if(app())app().refocus();if(text)say(text);
 }
 // ── Moving through it ──────────────────────────────────────────────────
 function length(){return isFinite(video.duration)&&video.duration>0?video.duration:0;}
@@ -412,8 +424,9 @@ function playerKey(k,repeat){
 function endChoosing(){clearTimeout(commitTimer);ui.choosing=false;ui.target=null;draw();}
 document.addEventListener('keydown',function(e){
  if(!mode||e.defaultPrevented)return;var k=e.keyCode||e.which;if(k>=112&&k<=123||e.ctrlKey||e.metaKey||k>=173&&k<=175&&k!==179)return;
- e.preventDefault();if(mode==='player')playerKey(k,!!e.repeat);else if(mode==='streams'){if(k!==13||!e.repeat)streamKey(k);}
- else if(mode==='finding'){if(isBack(k))leave();else if(k===13&&!e.repeat&&lightsUp)lightsUp();else if(k===40||k===39){dark();choose('');}}
+ e.preventDefault();if(under){if(e.repeat)return;if(isBack(k)||k===413)leave();else if(k===13||k===32||k===415||k===179)hurry();else if(k===40||k===39||k===38){clearMedia();choose('');}return;}
+ if(mode==='player')playerKey(k,!!e.repeat);else if(mode==='streams'){if(k!==13||!e.repeat)streamKey(k);}
+ else if(mode==='finding'){if(isBack(k))leave();else if(k===40||k===39)choose('');}
 });
 // ── A finger or a mouse ────────────────────────────────────────────────
 var track=el('pTrack');
@@ -421,12 +434,13 @@ function spotOf(e){var r=track.getBoundingClientRect(),x=e.touches&&e.touches[0]
 ['touchstart','touchmove'].forEach(function(n){track.addEventListener(n,function(e){if(!ui||!length())return;e.preventDefault();ui.target=spotOf(e);clearTimeout(commitTimer);showBar();});});track.addEventListener('touchend',function(e){e.preventDefault();commit();});
 track.addEventListener('click',function(e){e.stopPropagation();if(ui&&length()){ui.target=spotOf(e);commit();showBar();}});
 screen.addEventListener('click',function(e){if(!ui||el('pPanel').contains(e.target))return;if(ui.panel){closePanel();return;}if(ui.visible){ui.visible=false;draw();}else showBar();});
+el('lights').addEventListener('click',function(){if(under)hurry();});
 function tap(id,fn){el(id).addEventListener('click',function(e){e.stopPropagation();if(ui)fn();});}
 tap('pBack',function(){leave();});tap('pToggle',toggle);tap('pMore',openPanel);tap('pUndo',function(){var to=ui.undo;ui.undo=null;jump(to);showBar();});tap('pSkip',function(){if(ui.skip)skipNow();else if(ui.light)lighten();});tap('pNext',goNext);
 screen.addEventListener('touchstart',function(){document.body.classList.add('touch');});drawer.addEventListener('click',function(e){if(mode==='streams'&&e.target===drawer){if(ui)resumeFilm();else leave();}});el('findBack').onclick=function(){leave();};
 // ── What the video says ────────────────────────────────────────────────
 video.addEventListener('loadedmetadata',function(){if(mode!=='player'||!ui)return;if(!ui.t1)ui.t1=Date.now();if(placeholder()){broke('a short placeholder clip, not the real thing');return;}if(resumeAt>0){var to=resumeAt;resumeAt=0;try{video.currentTime=to;}catch(e){}}fit();pickSound();showSubtitles();draw();});
-video.addEventListener('playing',played);video.addEventListener('canplay',function(){if(mode==='player'&&ui){ui.loading=false;showSubtitles();if(video.paused&&!started)note('press OK to play');draw();}});
+video.addEventListener('playing',played);video.addEventListener('canplay',function(){if(mode==='player'&&ui){ui.loading=false;showSubtitles();if(video.paused&&!started&&!under)note('press OK to play');draw();}});
 video.addEventListener('waiting',function(){if(mode==='player'&&ui){if(started&&!video.seeking&&ui.smooth)ui.smooth.stops++;ui.loading=true;draw();}});
 video.addEventListener('pause',function(){if(mode==='player'&&ui&&!video.ended){save(false);showBar();}});
 video.addEventListener('seeked',function(){if(mode==='player'&&ui)draw();});

@@ -24,10 +24,11 @@ function playing(at,of){v.duration=of||3600;v.currentTime=at;v.paused=false;v.en
 function leave(){for(let i=0;i<5&&p.isOpen();i++)press(461);assert(!p.isOpen());}
 /** Opened, and the lights-down count over. */
 function go(...a){p.open(...a);if(a[3])wait(3500);}
-// The count: nothing opens until it ends; OK is straight away, Back leaves, Down goes to the list.
-p.open(film,null,null,true);wait(2000);assert(!v.src);assert(!el('lights').hidden);assert.equal(el('lightsNumber').textContent,'1');press(461);assert(!p.isOpen());assert(el('lights').hidden);wait(4000);assert(!v.src&&!p.isOpen());
-p.open(film,null,null,true);press(13,true);assert(!v.src);press(13);assert.equal(v.src,film.id+'/2160');assert(el('lights').hidden);leave();
-p.open(film,null,null,true);press(40);assert(el('lights').hidden);wait(4000);assert.notEqual(v.src,film.id+'/2160');press(461);assert(!p.isOpen());
+// The count: the film loads behind it and plays when it's over; OK is as soon as it can, Back leaves, Down goes to the list.
+p.open(film,null,null,true);assert.equal(v.src,film.id+'/2160');assert(v.paused!==false);wait(2000);assert(v.paused!==false);assert(!el('lights').hidden);assert.equal(el('lightsNumber').textContent,'1');press(461);assert(!p.isOpen());assert(el('lights').hidden);wait(4000);assert(!v.src&&!p.isOpen());
+p.open(film,null,null,true);press(13,true);wait(500);assert(v.paused!==false);press(13);wait(500);assert.equal(v.paused,false);assert(!el('lights').hidden);playing(1);assert(el('lights').hidden);leave();
+v.paused=true;p.open(film,null,null,true);wait(3500);assert.equal(v.paused,false);assert(!el('lights').hidden);wait(10000);assert.equal(el('lightsWord').textContent,'Nearly ready');assert.match(el('lightsLine').textContent,/Back to stop/);playing(1);assert(el('lights').hidden);leave();
+v.paused=true;p.open(film,null,null,true);press(40);assert(el('lights').hidden);wait(4000);assert(!v.src);assert(v.paused);press(461);assert(!p.isOpen());
 // Play best takes the best; one that won't play gives way to the next; then the list, with why.
 go(film,null,null,true);assert.equal(v.src,film.id+'/2160');error();assert.equal(v.src,film.id+'/1080');error();assert.equal(v.src,film.id+'/720');error();assert(p.isOpen());assert.match(el('streamNote').textContent,/can't play that kind of file/);assert.equal(el('streamList').children.length,4);press(461);assert(!p.isOpen());assert.equal(writes.length,0);
 // Your place is sent once it has played, and not when that's off. Back is pressed twice.
@@ -54,7 +55,7 @@ assert.equal(c.summary({name:'AIO 1080p',desc:'Show.S01E01.1080p.WEB-DL.DDP5.1.H
 c.set('limit',0);assert(c.silent({name:'1080p BluRay DTS-HD',desc:''})&&!c.silent({name:'1080p DDP5.1',desc:''}));assert.equal(c.rank([{name:'2160p TrueHD',desc:'',quality:2160,url:'a'},{name:'1080p AAC',desc:'',quality:1080,url:'b'}])[0].url,'b');
 // A slow add-on doesn't hold up one that has answered; what it adds later still counts.
 let late;m.resolve=(ctx,done,progress)=>{const r={streams:[{provider:'a',desc:'',quality:1080,url:'fast',name:'1080'}],subtitles:[],errors:[],matched:2,unsupported:0,count:2};setImmediate(()=>0);late=()=>{r.streams.push({provider:'b',desc:'',quality:720,url:'slow',name:'720'});done(r);};scope.setTimeout(()=>progress(r),500);return ()=>{};};
-p.open({...film,id:'tt8',metaId:'tt8'},null,null,true);wait(2000);assert.notEqual(v.src,'fast');wait(3000);assert.equal(v.src,'fast');late();assert.equal(v.src,'fast');error();assert.equal(v.src,'slow');leave();
+p.open({...film,id:'tt8',metaId:'tt8'},null,null,true);wait(500);assert.notEqual(v.src,'fast');wait(1500);assert.equal(v.src,'fast');wait(2000);late();assert.equal(v.src,'fast');error();assert.equal(v.src,'slow');leave();
 console.log('PASS: Play best and its fallbacks, your place, moving and undo, moments, next episode, credits, intros, remembered release and limits');
 
 // Weight: a long film's huge copy gives way to one the TV can keep up with; the TV's own limit is remembered.
@@ -84,7 +85,7 @@ assert.equal(c.kind(F('AV1 HDR 10bit',1080,4)),'av1');c.video({hevc:'no'});asser
 // A placeholder clip (a minute long) gives way to the next; a stream named as another episode is passed over.
 {scope.XMLHttpRequest=function(){this.open=this.send=this.abort=()=>{};};c.video({});m.clear();const keep=m.resolve,mk=(u,n)=>({url:u,name:'1080p',desc:n+' 1080p WEB-DL H.264 2 GB',quality:1080,provider:'x',group:''});let list=[mk('wrong','Show.S01E03'),mk('clip','Show.S01E02'),mk('good','Show.S01E01-E02')];
 m.resolve=(ctx,done)=>{done({streams:list,subtitles:[{url:'https://s.test/a.srt',lang:'eng',provider:'One'},{url:'https://s.test/b.srt',lang:'eng',provider:'Two'},{url:'https://s.test/f.srt',lang:'fre',provider:'Two'}],errors:[],matched:1,unsupported:0,count:1});return ()=>{};};
-const ep={...film,id:'tt88:1:2',metaId:'tt88',type:'series',minutes:45};go(ep,null,null,true);assert.equal(v.src,'clip');v.duration=60;v.fire('loadedmetadata');assert.equal(v.src,'good');v.duration=2700;v.fire('loadedmetadata');playing(30,2700);assert.equal(v.src,'good');
+const ep={...film,id:'tt88:1:2',metaId:'tt88',type:'series',minutes:45};go(ep,null,null,true);assert.equal(v.src,'clip');v.duration=60;v.fire('loadedmetadata');assert.equal(v.src,'good');v.duration=2700;v.fire('loadedmetadata');wait(500);playing(30,2700);assert.equal(v.src,'good');
 // Subtitles picked for a show: kept for its next episode, from the same add-on; or off; or the video's own.
 press(40);press(40);const row=t=>el('pPanel').children.find(x=>x.children&&x.children.some(y=>t.test(y.textContent)));row(/French/).onclick();assert.deepEqual([c.subtitles('tt88').v,c.subtitles('tt88').a],['French','Two']);row(/English.*Two/).onclick();assert.equal(c.subtitles('tt88').a,'Two');leave();
 go({...ep,id:'tt88:1:1'},null,null,true);playing(30,2700);press(40);press(40);assert(row(/English.*Two/).children[0].className.includes('on'));row(/^off$/).onclick();assert.equal(c.subtitles('tt88').v,'Off');leave();

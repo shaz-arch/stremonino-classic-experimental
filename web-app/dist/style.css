@@ -444,7 +444,7 @@ body.playing .app,body.playing .t-page{display:none!important}
 .v-page .v-row:last-of-type{margin-bottom:20px}
 
 /* The lights going down: three, two, one before a film, as in Modern. */
-#lights{position:absolute;left:0;top:0;right:0;bottom:0;z-index:4}#lights[hidden]{display:none}
+#lights{position:fixed;left:0;top:0;right:0;bottom:0;z-index:40}#lights[hidden]{display:none}
 .l-dark{position:absolute;left:0;top:0;right:0;bottom:0;background:#000;opacity:.55;transition:opacity 3s linear}#lights.go .l-dark{opacity:.94}
 .l-in{position:absolute;left:0;right:0;top:50%;margin-top:-88px;text-align:center}.l-in strong{display:block;margin-top:18px;font-size:26px}
 .l-ring{position:relative;width:104px;height:104px;margin:0 auto}.l-ring svg{width:104px;height:104px;transform:rotate(-90deg)}.l-ring circle{fill:none;stroke:var(--amber);stroke-width:4;opacity:.2}
@@ -462,4 +462,10 @@ body.playing .app,body.playing .t-page{display:none!important}
 #detail #aLit{margin:0 64px}.in-episodes .t-down{display:block}
 
 /* A film has just closed and the app is opening afresh: black, not a flash of empty screens. */
-.s-screen.going{background:#000}.s-screen.going .l-in,.s-screen.going .s-scene{display:none}.s-screen.going .l-dark{opacity:1}
+.s-screen.going{background:#000}#lights.going .l-in,.s-screen.going .s-scene{display:none}#lights.going .l-dark,#lights.l-wait .l-dark{opacity:1}
+
+/* The count is over and the film isn't quite there: the ring goes round. */
+#lights.l-wait .l-go{stroke-dashoffset:210;transition:none}
+#lights.l-wait .l-ring{animation:l-round 1.1s linear infinite}
+@keyframes l-round{to{transform:rotate(360deg)}}
+#lightsLine{margin:10px 0 0;min-height:1.4em;color:var(--quiet,#aaa);font-size:15px}
