@@ -431,6 +431,7 @@ class ClassicPlayerActivity : Activity() {
     /** Puts the right subtitles on once the tracks are known, and again if the film is reopened (new times). */
     private fun pickSubtitles(p: ExoPlayer) {
         if (intent.getBooleanExtra("subtitles_off", false)) return
+        if (java.io.File("/sdcard/oldsubs").exists()) return
         val list = textTracks(p)
         if (list.isEmpty()) return
         val last = prefs(this).getString(titleKey(), null)

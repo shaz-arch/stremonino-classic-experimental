@@ -60,3 +60,12 @@ for i in range(80): json.dump(many,open("media/stream/movie/tt80%05d.json"%i,"w"
 import struct
 n=80*1024*1024 # big enough to pass for a real release
 open("media/v.mp4","ab").write(struct.pack(">I",n)+b"free"+bytes(n-8))
+
+shutil.copy("testmedia/film.mkv","media/film.mkv"); v=46*1024*1024; open("media/film.mkv","ab").write(b"\xec\x01"+(v).to_bytes(7,"big")+bytes(v))
+shutil.copy("testmedia/right.srt","media/right.srt")
+os.makedirs("media/subtitles/movie",exist_ok=True)
+for i in range(80):
+    json.dump({"streams":[{"name":"Test 1080p","title":"A.Film.2025.1080p.WEB-DL.H264.English-NTB 4.2 GB","url":"http://10.0.2.2:8000/film.mkv","behaviorHints":{"filename":"A.Film.2025.1080p.WEB-DL.H264-NTB.mkv","videoSize":4500000000}}]},open("media/stream/movie/tt80%05d.json"%i,"w"))
+    json.dump({"subtitles":[{"id":"1","lang":"eng","url":"http://10.0.2.2:8000/right.srt"},{"id":"2","lang":"eng","url":"http://10.0.2.2:8000/right.srt?2"}]},open("media/subtitles/movie/tt80%05d.json"%i,"w"))
+man["resources"]=[r for r in man["resources"] if r!="subtitles"]+["subtitles"]; man["name"]="Stremonino streams"
+json.dump(man,open("media/manifest.json","w")); json.dump({"addons":[{"transportUrl":"http://10.0.2.2:8000/manifest.json","transportName":"http","manifest":man}]},open("media/addons.json","w"))
