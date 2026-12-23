@@ -806,7 +806,7 @@ class ClassicPlayerActivity : Activity() {
             failed = { why -> noMore(why) },
             broken = { why -> noMore(why) },
             log = { m -> android.util.Log.i("Stremonino", m) },
-            light = if (old) KeyPreviews.Light() else null,
+            light = if (old) KeyPreviews.Light(stepMs = 3_000, spread = 90) else null,
         ).also { it.pos = film.position; it.start() }
     }
 
