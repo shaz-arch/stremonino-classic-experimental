@@ -2,7 +2,7 @@
 'use strict';
 // You, as Modern shows it on a stick: its sections down the left, the lit one's settings on the right.
 var kit=window.StremoninoKit,el=kit.el,make=kit.make,core=window.StremoninoCore,media=window.StremoninoMedia,account=window.StremoninoAccount,carry=window.StremoninoCarry,queue=window.StremoninoQueue,cat=window.StremoninoCatalogue,personal=window.StremoninoPersonal,ask=window.StremoninoAsk.ask;
-var VERSION='Stremonino Web 4.5',LAB='https://stremonino-vidaa-lab.foxyhamster32.chatgpt.site/media/',TEST={id:'tt0111161',name:'The Shawshank Redemption'};
+var VERSION='Stremonino Web 4.6',LAB='https://stremonino-vidaa-lab.foxyhamster32.chatgpt.site/media/',TEST={id:'tt0111161',name:'The Shawshank Redemption'};
 var home=el('youHome'),tabsBox=el('youTabs'),pane=el('youPane'),on=false,tab='Logins',inside=false,at=0,tabs=[],stops=[],spots=Object.create(null),status='',pairing=null,sure='',health=null,round=0,timer=null;
 function app(){return window.StremoninoApp;}
 function ui(){return window.StremoninoTitle;}
@@ -112,7 +112,7 @@ function check(){
  health=[{name:'Stremio account'},{name:'Your lists'},{name:'Streams, with '+TEST.name},{name:'Intro and credits times'}];draw();
  function set(i,ok,text){if(mine!==round||!health)return;health[i].ok=ok;health[i].text=text;if(on&&tab==='Checks')draw();}
  if(!s.connected){set(0,false,'not signed in');set(1,false,'not signed in');}else account.pull(function(err){set(0,!err||/busy/.test(err)?true:false,err&&!/busy/.test(err)?err:'signed in');set(1,cat.libraryState()==='ready',cat.libraryState()==='ready'?'loaded':'didn\'t load');});
- if(!list.length)set(2,false,'no add-ons that find streams');else media.resolve({id:TEST.id,type:'movie'},function(r){var bad=r.errors.filter(function(e){return / stream/.test(e);});set(2,r.streams.length>0,r.streams.length?r.streams.length+' that play here'+(bad.length?'  ·  '+bad.length+' add-on didn\'t answer':''):bad.length?bad[0]:'found, but none that a TV browser plays');});
+ if(!list.length)set(2,false,'no add-ons that find streams');else media.streams({id:TEST.id,type:'movie'},function(r){var bad=r.errors.filter(function(e){return / stream/.test(e);});set(2,r.streams.length>0,r.streams.length?r.streams.length+' that play here'+(bad.length?'  ·  '+bad.length+' add-on didn\'t answer':''):bad.length?bad[0]:'found, but none that a TV browser plays');});
  window.StremoninoSkips.find('tt0903747:1:2',function(a){var r=window.StremoninoSkips.reach();set(3,r==='blocked'?null:true,r==='blocked'?'not reachable from a browser, so no skip button':a.length?'working':'working, none known for the test');});
 }
 var SECTIONS=[['Logins',drawLogins],['Watching',drawWatching],['Streams',drawStreams],['Catalogue',drawCatalogue],['App',drawApp],['Checks',drawChecks]];

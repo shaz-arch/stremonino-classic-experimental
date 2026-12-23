@@ -37,7 +37,7 @@ function look(){
  el('streamDrawer').hidden=chain;el('finding').hidden=!chain;el('findStatus').textContent='Finding streams…';if(!chain){mode='streams';drawStreams();}drawer.focus();
  var wanted=ctx,mine=++serial;
  function got(r,done){
-  if(ctx!==wanted||mine!==serial&&!done)return;result=r;found=r.streams.slice();subs=r.subtitles.slice();best=ranked()[0]||null;
+  if(ctx!==wanted||mine!==serial&&!done&&mode!=='player')return;if(r.streamsIn)r.finished=true;result=r;found=r.streams.slice();subs=r.subtitles.slice();best=ranked()[0]||null;
   if(mode==='player'){if(ui)ui.panel&&drawPanel();lateSubtitle();return;}
   if(mode==='streams'){drawStreams();return;}if(mode!=='finding')return;
   el('findStatus').textContent=found.length?found.length+' found'+(done?'':' so far')+'…':done?'':'Finding streams…';
@@ -48,11 +48,11 @@ function look(){
 }
 /** The running time: what the video says once it's open, else the title's. */
 function mins(){return ui&&started&&length()?length()/60:ctx&&ctx.minutes||(ctx&&ctx.type==='series'?45:110);}
-function ranked(){return core.rank(found,ctx&&ctx.metaId?core.release(ctx.metaId):null,mins()).filter(function(x){return !failed[x.url];});}
+function ranked(){return core.rank(found,ctx&&ctx.metaId?core.release(ctx.metaId):null,mins()).filter(function(x){return !failed[x.url]&&!(ctx&&core.wrong(ctx.id,x));});}
 /** Before play is pressed: the streams asked for, and the way to the best one's server opened. */
 var linked='';
 function warm(c){media.early(c,function(r){
- var x=core.rank(r.streams,c.metaId?core.release(c.metaId):null,c.minutes||(c.type==='series'?45:110))[0],o=x&&/^https:\/\/[^\/]+/.exec(x.url);if(!o||o[0]===linked)return;linked=o[0];
+ var x=core.rank(r.streams,c.metaId?core.release(c.metaId):null,c.minutes||(c.type==='series'?45:110)).filter(function(y){return !core.wrong(c.id,y);})[0],o=x&&/^https:\/\/[^\/]+/.exec(x.url);if(!o||o[0]===linked)return;linked=o[0];
  try{var l=make('link');l.setAttribute('rel','preconnect');l.setAttribute('href',linked);document.head.appendChild(l);}catch(e){}
 });}
 /** The best stream left, up to four before asking you. */
@@ -74,7 +74,7 @@ function drawStreams(text){
  if(names.length>1)[''].concat(names).forEach(function(n){var b=stop(make('button','bchip'+(n===only?' on':''),n||'All'),'p:'+n);b.onclick=function(){only=n;drawStreams();};bar.appendChild(b);});bar.hidden=names.length<2;
  function row(x,left){
   var b=stop(make('button','s-row'+(x===best&&!left?' best':'')+(left||failed[x.url]?' out':'')),x.url);if(active&&active.url===x.url&&ui)b.appendChild(make('span','bp-badge','PLAYING NOW'));else if(x===best&&!left)b.appendChild(make('span','bp-badge loud','PLAY BEST\'S PICK'));
-  b.appendChild(make('strong','',core.summary(x)));b.appendChild(make('span','',failed[x.url]?'wouldn\'t play: '+why[x.url]:left?'left out: '+core.out(x):[core.blind(x)&&core.sees(x)!=='yes'?'this browser may not play it':'',core.silent(x)?'may have no sound here':'',core.breaks(x)?'this kind broke up here before':core.kind(x)==='dv'&&core.sees(x)!=='yes'?'Dolby Vision may break up here':'',core.heavy(x,mins())?'heavy for this TV ('+Math.round(core.mbps(x,mins()))+' Mb/s)':'',x.provider,(x.name+' '+x.desc).replace(/\s+/g,' ')].filter(Boolean).join(' · ')));b.onclick=function(){tries=0;chain=false;start(x);};list.appendChild(b);
+  b.appendChild(make('strong','',core.summary(x)));b.appendChild(make('span','',failed[x.url]?'wouldn\'t play: '+why[x.url]:left?'left out: '+core.out(x):[ctx&&core.wrong(ctx.id,x)?'its name says '+core.wrong(ctx.id,x):'',core.blind(x)&&core.sees(x)!=='yes'?'this browser may not play it':'',core.silent(x)?'may have no sound here':'',core.breaks(x)?'this kind broke up here before':core.kind(x)==='dv'&&core.sees(x)!=='yes'?'Dolby Vision may break up here':'',core.heavy(x,mins())?'heavy for this TV ('+Math.round(core.mbps(x,mins()))+' Mb/s)':'',x.provider,(x.name+' '+x.desc).replace(/\s+/g,' ')].filter(Boolean).join(' · ')));b.onclick=function(){tries=0;chain=false;start(x);};list.appendChild(b);
  }
  function mine(x){return !only||x.provider===only;}order.filter(mine).forEach(function(x){row(x,false);});out=out.filter(mine);if(out.length){list.appendChild(make('h3','','Left out'));out.forEach(function(x){row(x,true);});}
  if(r&&r.finished){var again=stop(make('button','s-row small'),'again');again.appendChild(make('strong','','Look again'));again.onclick=function(){if(ui)return;stops=[];media.forget(ctx);look();};if(!ui)list.appendChild(again);else stops.pop();}
@@ -115,6 +115,11 @@ function broke(text){
  if(!ctx||item.test){leave();say('That wouldn\'t play: '+text);return;}
  if(chain&&tries<4&&ranked().length){playBest();note('that one wouldn\'t play, trying another');return;}
  clearMedia();choose('That stream wouldn\'t play: '+text+'. Choose another.');
+}
+/** A debrid service sends a little "no playable video" clip in place of a file it can't give. A browser may not read the file's size, so its length says. */
+function placeholder(){
+ var d=length()/60;if(!d||!real()||!chain&&failed[active.url])return false; // picked by hand again: you know best
+ return ctx.minutes>=15?d<ctx.minutes*0.25:d<(ctx.type==='series'?2:12);
 }
 /** How long each part of starting took, for You › Checks. */
 function timed(){
@@ -209,17 +214,21 @@ var file=null,fileCall=null,shifted=null;
 function lists(kind){try{return video[kind]||[];}catch(e){return [];}}
 function dropFile(){if(fileCall)try{fileCall.abort();}catch(e){}fileCall=null;if(file){if(file.node&&file.node.parentNode)file.node.parentNode.removeChild(file.node);if(file.blob)try{URL.revokeObjectURL(file.blob);}catch(e){}}file=null;shifted=null;}
 function subtitleFiles(){
- var want=media.pref('captions'),seen=Object.create(null),n=Object.create(null),a=subs.concat(active&&active.subtitles||[]).filter(function(s){if(!s||!s.url||seen[s.url])return false;seen[s.url]=true;return true;});
- a=(window.StremoninoRows?window.StremoninoRows.stable:function(l,f){return l.sort(f);})(a,function(x,y){return (core.matches(want,x.lang)?0:1)-(core.matches(want,y.lang)?0:1);});
- return a.map(function(s){var l=core.language(s.lang)+(s.provider?'  ·  '+s.provider:'');n[l]=(n[l]||0)+1;return {url:s.url,lang:s.lang,local:s.local,name:l+(n[l]>1?'  ·  '+n[l]:'')};});
+ var want=wantSub(),from=(chosen()||{}).a,seen=Object.create(null),n=Object.create(null),a=subs.concat(active&&active.subtitles||[]).filter(function(s){if(!s||!s.url||seen[s.url])return false;seen[s.url]=true;return true;});
+ a=(window.StremoninoRows?window.StremoninoRows.stable:function(l,f){return l.sort(f);})(a,function(x,y){return (core.matches(want,x.lang)?0:1)-(core.matches(want,y.lang)?0:1)||(from?(x.provider===from?0:1)-(y.provider===from?0:1):0);});
+ return a.map(function(s){var l=core.language(s.lang)+(s.provider?'  ·  '+s.provider:'');n[l]=(n[l]||0)+1;return {url:s.url,lang:s.lang,from:s.provider,local:s.local,name:l+(n[l]>1?'  ·  '+n[l]:'')};});
 }
 /** Your language from a subtitle file when an add-on has one, otherwise the video's own. */
+/** What this title's subtitles should be: chosen for it, else your usual. */
+function chosen(){return ctx&&!ctx.demo?core.subtitles(ctx.metaId||ctx.id):null;}
+function wantSub(){var c=chosen();return c&&!(active&&active.test)?c.v:media.pref('captions');}
+function keepSub(v,from){if(ctx&&!ctx.demo&&active&&!active.test&&v)core.subtitles(ctx.metaId||ctx.id,{v:v,a:from});}
 function pickSubtitle(item){
- var want=media.pref('captions');ui.sub={kind:want==='Off'?'off':'own',i:-1};if(want==='Off'||item.test&&!item.captions)return;
+ var want=wantSub();ui.sub={kind:want==='Off'?'off':'own',i:-1};if(want==='Off'||want==='own'||item.test&&!item.captions)return;
  if(item.captions)return useFile({url:item.captions,local:true,name:'English'});
  var s=subtitleFiles().filter(function(x){return want==='First available'||core.matches(want,x.lang);})[0];if(s)useFile(s);
 }
-function lateSubtitle(){if(!ui||ui.sub.kind!=='own'||ui.sub.i>=0||ui.sub.chosen||media.pref('captions')==='Off'||!active)return;var s=subtitleFiles().filter(function(x){return core.matches(media.pref('captions'),x.lang);})[0];if(s)useFile(s);}
+function lateSubtitle(){if(!ui||ui.sub.kind!=='own'||ui.sub.i>=0||ui.sub.chosen||/^(Off|own)$/.test(wantSub())||!active)return;var s=subtitleFiles().filter(function(x){return core.matches(wantSub(),x.lang);})[0];if(s)useFile(s);}
 function useFile(s){
  dropFile();ui.sub={kind:'file',url:s.url,name:s.name};var mine=serial;file={url:s.url};
  function add(url,blob){
@@ -235,7 +244,7 @@ function useFile(s){
 }
 function showSubtitles(){
  if(!ui)return;var a=lists('textTracks'),i,own=[],mineTrack=file&&file.node&&file.node.track;for(i=0;i<a.length;i++)if(a[i]!==mineTrack&&/^(subtitles|captions)?$/.test(a[i].kind||''))own.push(a[i]);
- if(ui.sub.kind==='own'&&ui.sub.i<0&&own.length&&!ui.sub.chosen){var want=media.pref('captions');own.some(function(t,n){if(want==='First available'||core.matches(want,t.language||t.label)){ui.sub={kind:'own',i:n};return true;}return false;});}
+ if(ui.sub.kind==='own'&&ui.sub.i<0&&own.length&&!ui.sub.chosen){var want=wantSub();if(want==='own'){want=media.pref('captions');if(want==='Off')want='First available';}own.some(function(t,n){if(want==='First available'||core.matches(want,t.language||t.label)){ui.sub={kind:'own',i:n};return true;}return false;});}
  for(i=0;i<a.length;i++)try{a[i].mode=ui.sub.kind==='file'&&a[i]===mineTrack||ui.sub.kind==='own'&&own[ui.sub.i]===a[i]?'showing':'disabled';}catch(e){}
  ui.own=own;if(ui.panel)drawPanel();
 }
@@ -267,9 +276,9 @@ function panelRows(){
  pick('Start from the beginning',null,function(){goTo(0);});
  if(real()){head('Moments');pick('save this moment ('+clock(video.currentTime)+')',null,addMoment);var m=moments();m.forEach(function(x){var d=x.day.split('-');pick(clock(x.at)+(x.day?'  ·  saved '+Number(d[2])+' '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][Number(d[1])-1]:''),null,function(){goTo(x.at);});});if(m.length)pick('clear these moments',null,clearMoments);}
  if(ui.places.length){head('Places you\'ve been');ui.places.forEach(function(p){var a=Math.floor((Date.now()-p.when)/60000);pick(clock(p.at)+'  ·  '+(a<1?'just now':a+' min ago'),null,function(){goTo(p.at);});});}
- head('Subtitles');pick('off',ui.sub.kind==='off',function(){ui.sub={kind:'off'};showSubtitles();});
- (ui.own||[]).forEach(function(t,n){pick((t.label||core.language(t.language))+'  ·  in the video',ui.sub.kind==='own'&&ui.sub.i===n,function(){ui.sub={kind:'own',i:n,chosen:true};shifted=null;ui.delay=0;showSubtitles();});});
- subtitleFiles().slice(0,24).forEach(function(s){pick(s.name,ui.sub.kind==='file'&&ui.sub.url===s.url,function(){ui.delay=0;useFile(s);drawPanel();});});
+ head('Subtitles');pick('off',ui.sub.kind==='off',function(){keepSub('Off');ui.sub={kind:'off'};showSubtitles();});
+ (ui.own||[]).forEach(function(t,n){pick((t.label||core.language(t.language))+'  ·  in the video',ui.sub.kind==='own'&&ui.sub.i===n,function(){keepSub('own');ui.sub={kind:'own',i:n,chosen:true};shifted=null;ui.delay=0;showSubtitles();});});
+ subtitleFiles().slice(0,24).forEach(function(s){pick(s.name,ui.sub.kind==='file'&&ui.sub.url===s.url,function(){var l=core.language(s.lang);if(core.languages.indexOf(l)>=0)keepSub(l,s.from);ui.delay=0;useFile(s);drawPanel();});});
  head('Subtitle look');stepper('size',{80:'small',100:'normal',125:'large',150:'largest'}[core.get('scale')],function(){core.step('scale',-1);look_();},function(){core.step('scale',1);look_();});
  if(ui.sub.kind!=='off')stepper('out of time?',!ui.delay?'early · late':ui.delay<0?Math.abs(ui.delay)+' s sooner':ui.delay+' s later',function(){delay(0.25);},function(){delay(-0.25);});
  head('Picture');var F=['Fit','Fill','Stretch'],S=[0.75,1,1.25,1.5,1.75,2],f=F.indexOf(core.get('fit')),s=S.indexOf(video.playbackRate);if(s<0)s=1;
@@ -362,7 +371,7 @@ function tap(id,fn){el(id).addEventListener('click',function(e){e.stopPropagatio
 tap('pBack',function(){leave();});tap('pToggle',toggle);tap('pMore',openPanel);tap('pUndo',function(){var to=ui.undo;ui.undo=null;jump(to);showBar();});tap('pSkip',function(){if(ui.skip)skipNow();else if(ui.light)lighten();});tap('pNext',goNext);
 screen.addEventListener('touchstart',function(){document.body.classList.add('touch');});drawer.addEventListener('click',function(e){if(mode==='streams'&&e.target===drawer){if(ui)resumeFilm();else leave();}});el('findBack').onclick=function(){leave();};
 // ── What the video says ────────────────────────────────────────────────
-video.addEventListener('loadedmetadata',function(){if(mode!=='player'||!ui)return;if(!ui.t1)ui.t1=Date.now();if(resumeAt>0){var to=resumeAt;resumeAt=0;try{video.currentTime=to;}catch(e){}}fit();pickSound();showSubtitles();draw();});
+video.addEventListener('loadedmetadata',function(){if(mode!=='player'||!ui)return;if(!ui.t1)ui.t1=Date.now();if(placeholder()){broke('a short placeholder clip, not the real thing');return;}if(resumeAt>0){var to=resumeAt;resumeAt=0;try{video.currentTime=to;}catch(e){}}fit();pickSound();showSubtitles();draw();});
 video.addEventListener('playing',played);video.addEventListener('canplay',function(){if(mode==='player'&&ui){ui.loading=false;showSubtitles();if(video.paused&&!started)note('press OK to play');draw();}});
 video.addEventListener('waiting',function(){if(mode==='player'&&ui){ui.loading=true;draw();}});
 video.addEventListener('pause',function(){if(mode==='player'&&ui&&!video.ended){save(false);showBar();}});

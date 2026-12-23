@@ -153,11 +153,18 @@ function followStream(){
 }
 function look(done){
  var mine=token,t=target();if(!media.providers().length){say('Sign in under You › Logins to look for streams.');return;}
- finding='finding streams…';drawTop();media.resolve(context(t.video),function(r){if(token!==mine)return;var n=r.streams.length,sure=!!r.matched&&!r.errors.length;finding=n?'✓ '+n+(n===1?' stream':' streams'):sure?'no stream yet':'couldn\'t check every source';drawTop();done(n,sure);});
+ finding='finding streams…';drawTop();media.streams(context(t.video),function(r){if(token!==mine)return;var n=r.streams.length,sure=!!r.matched&&!r.errors.length;finding=n?'✓ '+n+(n===1?' stream':' streams'):sure?'no stream yet':'couldn\'t check every source';drawTop();done(n,sure);});
+}
+/** This title's own subtitles, when they're not to be your usual ones (SubChoice in Modern). */
+function subtitleWord(){var c=core.subtitles(m.id),u=media.pref('captions');return !c?'your usual ('+(u==='First available'?'any':u.toLowerCase()==='off'?'off':u)+')':c.v==='Off'?'off':c.v==='own'?'the video\'s own':c.v;}
+function subtitlePanel(){
+ var id=m.id,c=core.subtitles(id),now=c?c.v:'';function set(v){return function(){core.subtitles(id,v?{v:v}:null);say('Subtitles for '+m.name+': '+subtitleWord());};}
+ openPanel('Subtitles · '+m.name,m.type==='series'?'For this show\'s episodes, on this TV.':'For this film, on this TV.',[['','Your usual'],['Off','Off'],['own','The video\'s own']].concat(core.languages.map(function(l){return [l,l];})).map(function(x){return {label:(x[0]===now?'✓  ':'')+x[1],main:x[0]===now,go:set(x[0])};}));
 }
 function morePanel(){
  var t=target(),q=queue.title(m.id,m.type),connected=account.state().connected&&queue.ready(),i=q.info,a=[],v=t.video,seen=v?!!marks()[v.id]:t.kind==='watched',saved=app().savedHas(m.id);
  if(t.kind!=='none'){a.push({label:'Other streams',main:true,go:function(){play(false);}});a.push({label:'Check streams',go:function(){look(function(){});}});}
+ if(t.kind!=='none')a.push({label:'Subtitles: '+subtitleWord(),go:subtitlePanel});
  if(connected&&t.kind!=='none')a.push({label:(seen?'Take off watched':'Mark watched')+(v?' · '+code(v):''),go:function(){var mine=token;say('Saving…');account.libraryChange(context(v),'watched',!seen,function(err){if(!err&&seen)media.removeLocal(v?v.id:m.id);say(err||(seen?'Taken off watched':'Marked watched'));if(token===mine){if(!err&&v){var n=!seen&&after(v);picked=n&&aired(n)?n.id:'';}redraw();}});}});
  if(connected&&i&&i.continuing)a.push({label:'Take off Continue watching',go:function(){save('uncontinue',true,'Removed from Continue watching',function(){media.raw().forEach(function(h){if((h.context.metaId||h.context.id)===m.id&&!h.completed)media.removeLocal(h.context.id);});redraw();});}});
  if(saved||!connected)a.push({label:saved?'Remove from this TV':'Save on this TV',go:function(){app().saveHere(m,!saved);say(saved?'Removed from this TV':'Saved on this TV: sign in to use your own Basket');redraw();}});

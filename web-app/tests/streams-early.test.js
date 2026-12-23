@@ -16,7 +16,11 @@ log=[];go(ctx);assert.equal(log[0][0],'done');assert.equal(calls.length,2);wait(
 calls=[];log=[];const c2={id:'tt2',type:'movie'};let ready=0;m.early(c2,()=>{ready=now;});wait(1500);t=now;go(c2);wait(600);assert.equal(log[0][0],'in');assert(log[0][1]-t<=600);assert.equal(ready,log[0][1]);assert.equal(calls.length,2);wait(9000);
 // Nothing from AIOStreams: the others are asked. A slow one: they're asked after six seconds.
 calls=[];log=[];answer.aio=[1000,[]];go({id:'tt3',type:'movie'});wait(1500);assert.deepEqual(calls,['aio','subs-subs','torrentio']);assert(log.some(x=>x[0]==='in'));wait(9000);
+// For ten minutes after, the others are asked straight away; then AIOStreams first again.
+calls=[];log=[];answer.aio=[1000,S('a')];go({id:'tt31',type:'movie'});wait(9000);assert(!calls.includes('aio')&&calls.includes('torrentio'));wait(600000);
 calls=[];log=[];answer.aio=[9000,S('a')];t=now;go({id:'tt4',type:'movie'});wait(7000);assert(calls.includes('torrentio'));assert.equal(log[0][0],'some');wait(4000);assert.equal(log[log.length-1][0],'done');
 // Leaving stops it, unless it was asked early; one that failed isn't reused.
 calls=[];log=[];const stop=go({id:'tt5',type:'movie'});stop();wait(12000);assert.equal(log.length,0);answer.aio=[100,null];answer.torrentio=[100,null];go({id:'tt6',type:'movie'});wait(9000);const n=calls.length;go({id:'tt6',type:'movie'});assert(calls.length>n);
+// A subtitle add-on that takes 25 seconds is still heard; the streams don't wait for it.
+{answer={aio:[500,S('a')],torrentio:[300,S('t')],'subs-subs':[25000,[{lang:'eng',url:'https://s.test/1.srt'}]]};wait(700000);let at=0,late=0;t=now;m.streams({id:'tt8',type:'movie'},()=>{at=now;});m.resolve({id:'tt8',type:'movie'},r=>{late=r.subtitles.length;});wait(1000);assert(at&&at-t<=600);wait(26000);assert.equal(late,1);}
 console.log('asking early: ok');

@@ -8,7 +8,8 @@ var saved=read(PREF,{});Object.keys(prefs).forEach(function(k){if(typeof saved[k
 history=read(HIST,[]);if(!Array.isArray(history))history=[];history=history.filter(function(x){return x&&x.context&&typeof x.context.id==='string'&&isFinite(x.position)&&isFinite(x.duration)&&x.position>=0&&x.duration>0;}).slice(0,200);
 function validURL(raw){try{if(typeof raw!=='string'||raw.length>4096||!/^https:\/\//i.test(raw.trim()))return '';var a=document.createElement('a');a.href=raw.trim();if(a.protocol!=='https:'||!a.hostname||a.username||a.password)return '';return a.href;}catch(e){return '';}}
 function str(s,n){return typeof s==='string'?s.slice(0,n||160):'';}
-function getJSON(url,done){var x=new XMLHttpRequest(),finished=false;function end(err,data){if(finished)return;finished=true;done(err,data);}try{x.open('GET',url,true);x.timeout=10000;x.onload=function(){if(x.status<200||x.status>=300)return end('HTTP '+x.status);if(x.responseText.length>1500000)return end('Response too large');try{end(null,JSON.parse(x.responseText));}catch(e){end('Invalid JSON');}};x.onerror=function(){end('Network/CORS error');};x.ontimeout=function(){end('Timed out');};x.send();}catch(e){end('Request failed');}return x;}
+/** [ms]: how long it may take (10 seconds unless said). */
+function getJSON(url,done,ms){var x=new XMLHttpRequest(),finished=false;function end(err,data){if(finished)return;finished=true;done(err,data);}try{x.open('GET',url,true);x.timeout=ms||10000;x.onload=function(){if(x.status<200||x.status>=300)return end('HTTP '+x.status);if(x.responseText.length>1500000)return end('Response too large');try{end(null,JSON.parse(x.responseText));}catch(e){end('Invalid JSON');}};x.onerror=function(){end('Network/CORS error');};x.ontimeout=function(){end('Timed out');};x.send();}catch(e){end('Request failed');}return x;}
 function add(manifestURL,done){var url=validURL(manifestURL);if(!url||!/\/manifest\.json$/i.test(url)){done('Use a credential-free HTTPS URL ending in /manifest.json.');return;}if(providers.filter(function(p){return !p.account;}).length>=6){done('Maximum six providers. Remove one first.');return;}if(providers.some(function(p){return p.url===url;})){done('This provider is already connected.');return;}getJSON(url,function(err,m){if(err||!m||!Array.isArray(m.resources)){done(err||'Invalid provider manifest');return;}var supported=m.resources.some(function(r){return r==='stream'||r==='subtitles'||r&&['stream','subtitles'].indexOf(r.name)>=0;});if(!supported){done('Manifest does not advertise streams or subtitles.');return;}providers.push({url:url,base:url.slice(0,-'manifest.json'.length),name:str(m.name)||'Media provider',resources:m.resources,types:Array.isArray(m.types)?m.types:[],prefixes:Array.isArray(m.idPrefixes)?m.idPrefixes:[]});done(null);});}
 // Imported descriptors are used as-is for the user's authorised HTTPS add-ons.
 function syncAccountAddons(addons){var imported=[],skipped=0,duplicates=0,catalogOnly=0;
@@ -29,7 +30,7 @@ function demoContext(index){return {id:'demo:chapter:'+index,type:'series',title
 // ── Asking for streams ─────────────────────────────────────────────────
 // As the stick does it (StreamFetch.kt): AIOStreams first, the others only when it gives nothing or is slow; and
 // a title that's open is asked about before you press play, so the answers are usually in by then.
-var runs=[],FRESH=90000,SLOW=6000;
+var runs=[],FRESH=90000,SLOW=6000,SUBS=30000,DOWN=600000,downUntil=0; // subtitle add-ons that ask many sites can take over 20 seconds
 function isMain(p){return /aio\s*streams/i.test(p.name);}
 function playable(list){return window.StremoninoCore?window.StremoninoCore.rank(list,null).length>0:list.length>0;}
 /** One round of asking. Its [out] fills as answers come: [streamsIn] once no add-on is still looking for streams. */
@@ -47,12 +48,14 @@ function ask(ctx){
    else if(res==='stream'&&d&&Array.isArray(d.streams)){out.returned+=d.streams.length;d.streams.slice(0,80).forEach(function(s){var item=stream(s,p);if(item&&out.streams.length<80)out.streams.push(item);else if(!item)out.unsupported++;});}
    else if(res==='subtitles'&&d&&Array.isArray(d.subtitles)){d.subtitles.slice(0,30).forEach(function(s){var item=subtitle(s,p.name);if(item&&out.subtitles.length<30)out.subtitles.push(item);});}
    else out.errors.push(p.name+' · invalid '+res+' response');
+   if(res==='stream'&&tiered&&isMain(p))downUntil=playable(out.streams)?0:Date.now()+DOWN;
    if(res==='stream'&&!looking&&!all&&rest.length){if(playable(out.streams)){rest=[];clearTimeout(slow);}else others();}
-   tell();}));
+   tell();},res==='subtitles'?SUBS:0));
  }
  function others(){if(all)return;all=true;clearTimeout(slow);rest.forEach(function(p){send(p,'stream');});}
  providers.forEach(function(p){if(supports(p,'stream',ctx))(isMain(p)?main:rest).push(p);});out.matched=main.length+rest.length;
- if(!main.length){main=rest;rest=[];}main.forEach(function(p){send(p,'stream');});providers.forEach(function(p){if(supports(p,'subtitles',ctx))send(p,'subtitles');});
+ // AIOStreams gave nothing a few minutes ago: straight to the others for now (StreamParse.mainDown).
+ var tiered=main.length>0&&rest.length>0;if(!main.length||tiered&&Date.now()<downUntil){main=rest;rest=[];}main.forEach(function(p){send(p,'stream');});providers.forEach(function(p){if(supports(p,'subtitles',ctx))send(p,'subtitles');});
  if(rest.length)slow=setTimeout(others,SLOW);else all=true;if(!left)run.done=out.streamsIn=true;return run;
 }
 /** A round for this title that can still be trusted: under 90 seconds old, and not one that failed. */
@@ -63,6 +66,8 @@ function current(ctx){
 }
 /** Asks early, before anyone presses play. [ready]: once the streams are in. */
 function early(ctx,ready){if(!ctx||ctx.demo)return;var r=current(ctx),said=false;r.kept=true;function look(out){if(!said&&(out.streamsIn||r.done)){said=true;if(ready)ready(out);}}if(r.done)look(r.out);else{r.listeners.push({done:look,progress:look});look(r.out);}}
+/** Just the streams, as soon as they're in (subtitles may take longer). */
+function streams(ctx,done){var said=false;function look(out){if(!said){said=true;done(out);}}resolve(ctx,look,function(out){if(out.streamsIn)look(out);});}
 function forget(ctx){runs=runs.filter(function(r){return r.key!==ctx.type+'/'+ctx.id;});}
 /** [progress]: called after each add-on's answer, with what there is so far. */
 function resolve(ctx,done,progress){if(ctx.demo){done({streams:[{url:lab+'advanced/long-avc.mp4',name:'720p · AAC',desc:'90 seconds · generated test pattern',provider:'Built-in demo',quality:720,subtitles:[],captions:'test-long.vtt'},{url:lab+'advanced/hls/index.m3u8',name:'720p · HLS',desc:'90 seconds · native HLS',provider:'Built-in demo',quality:720,subtitles:[],captions:'test-long.vtt'}],subtitles:[{url:'test-long.vtt',lang:'eng',label:'English demo',provider:'Built-in demo',local:true}],errors:[],count:1});return function(){};}
@@ -83,5 +88,5 @@ function save(ctx,position,duration,complete){if(!ctx||!isFinite(position)||!isF
 function list(){var seen=Object.create(null);return combined().filter(function(h){var k=h.context.metaId||h.context.id;if(seen[k])return false;seen[k]=true;return !h.completed&&(h.nextUp||h.position>=5&&h.duration-h.position>2);}).slice(0,24);}
 function localHistory(){return history.filter(function(h){return !h.nextUp&&!h.context.demo;}).slice();}
 function removeLocal(id){history=history.filter(function(h){return h.context.id!==id;});write(HIST,history);}
-window.StremoninoMedia={early:early,forget:forget,validURL:validURL,add:add,syncAccountAddons:syncAccountAddons,clearAccountAddons:clearAccountAddons,providers:function(){return providers.slice();},remove:function(i){providers.splice(i,1);},resolve:resolve,demoContext:demoContext,pref:pref,set:set,cycle:cycle,order:order,find:find,localProgress:localProgress,watched:watched,save:save,list:list,localHistory:localHistory,raw:function(){return history.slice();},removeLocal:removeLocal,clear:function(){history=[];write(HIST,history);}};
+window.StremoninoMedia={streams:streams,early:early,forget:forget,validURL:validURL,add:add,syncAccountAddons:syncAccountAddons,clearAccountAddons:clearAccountAddons,providers:function(){return providers.slice();},remove:function(i){providers.splice(i,1);},resolve:resolve,demoContext:demoContext,pref:pref,set:set,cycle:cycle,order:order,find:find,localProgress:localProgress,watched:watched,save:save,list:list,localHistory:localHistory,raw:function(){return history.slice();},removeLocal:removeLocal,clear:function(){history=[];write(HIST,history);}};
 }());

@@ -45,5 +45,11 @@ function score(p,mins,d,link){
 }
 /** A nudge towards the release the last episode used. [w]: {group, quality, source}. */
 function match(p,w){if(!w)return 0;return (w.group&&p.group===w.group?40:0)+(p.quality===w.quality?15:0)+(w.source&&p.source===w.source?10:0);}
-window.StremoninoBest={parse:parse,never:never,score:score,match:match};
+/** "S02E06" when a stream's name names only other episodes than the one asked for (Modern's Playback.wrongEpisode), or ''. */
+function wrong(video,p){
+ var v=/:(\d+):(\d+)$/.exec(video||''),re=/S(\d{1,2})[ ._-]?E(\d{1,3})(?:[ ._-]?(?:-|E)[ ._-]?E?(\d{1,3}))?/g,m,first='',fits=false;if(!v)return '';
+ while((m=re.exec(p.up))){var a=Number(m[2]),b=m[3]?Number(m[3]):a;first=first||m[0];if(Number(m[1])===Number(v[1])&&Number(v[2])>=Math.min(a,b)&&Number(v[2])<=Math.max(a,b))fits=true;}
+ return fits?'':first;
+}
+window.StremoninoBest={wrong:wrong,parse:parse,never:never,score:score,match:match};
 }());

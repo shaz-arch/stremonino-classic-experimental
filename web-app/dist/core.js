@@ -19,6 +19,11 @@ function set(k,v){if(options[k].indexOf(v)<0)return;prefs[k]=v;save('stw-options
 function step(k,by){var a=options[k].slice().sort(function(x,y){return x-y;}),i=a.indexOf(get(k))+by;if(a[i]!==undefined)set(k,a[i]);return get(k);}
 /** The release last played for each show, so the next episode keeps the same look and timing. */
 function release(id,x){var a=read('stw-releases'+suffix,[]);if(!Array.isArray(a))a=[];if(x){a=a.filter(function(r){return r&&r.id!==id;});a.unshift({id:id,provider:String(x.provider||'').slice(0,80),group:String(x.group||'').slice(0,100),quality:x.quality||0,release:said(x).group,said:said(x).quality,source:said(x).source});save('stw-releases'+suffix,a.slice(0,60));}return a.filter(function(r){return r&&r.id===id;})[0]||null;}
+/** Subtitles chosen for one title: {v: 'Off', 'own' or a language, a: the add-on it came from}. [c]: keep it (null: back to usual). */
+function subtitles(id,c){
+ var a=read('stw-subtitles'+suffix,[]);if(!Array.isArray(a))a=[];if(c!==undefined){a=a.filter(function(x){return x&&x.id!==id;});if(c)a.unshift({id:id,v:c.v,a:String(c.a||'').slice(0,80)});save('stw-subtitles'+suffix,a.slice(0,150));}
+ return a.filter(function(x){return x&&x.id===id&&typeof x.v==='string';})[0]||null;
+}
 function groups(s){if(typeof s==='string'){prefs.groups=s.replace(/[^a-zA-Z0-9 ,._-]/g,'').slice(0,80);save('stw-options'+suffix,prefs);}return typeof prefs.groups==='string'?prefs.groups:'';}
 var store='stw-queue'+suffix,q=read(store,{});
 if(typeof q!=='object'||Array.isArray(q))q={};
@@ -127,5 +132,5 @@ function applyCode(raw){
  if(!portable.every(function(k,i){var value=options[k][Number(s.charAt(i+2))];if(value===undefined)return false;next[k]=value;return true;}))return false;
  if(!save('stw-options'+suffix,next))return false;prefs=next;return true;
 }
-window.StremoninoCore={types:TYPES,kind:kind,typeKey:typeKey,video:video,verdict:verdict,sees:sees,breaks:breaks,report:report,minutes:minutes,mbps:mbps,ceiling:ceiling,heavy:heavy,marks:marks,mark:mark,unmark:unmark,code:code,applyCode:applyCode,profile:profile,slot:slot,select:select,rename:rename,get:get,set:set,step:step,release:release,out:out,silent:silent,blind:blind,summary:summary,language:language,cycle:cycle,groups:groups,list:list,has:has,toggle:toggle,size:size,rank:rank,matches:matches,languages:Object.keys(languages)};
+window.StremoninoCore={subtitles:subtitles,wrong:function(video,x){return B.wrong(video,said(x));},types:TYPES,kind:kind,typeKey:typeKey,video:video,verdict:verdict,sees:sees,breaks:breaks,report:report,minutes:minutes,mbps:mbps,ceiling:ceiling,heavy:heavy,marks:marks,mark:mark,unmark:unmark,code:code,applyCode:applyCode,profile:profile,slot:slot,select:select,rename:rename,get:get,set:set,step:step,release:release,out:out,silent:silent,blind:blind,summary:summary,language:language,cycle:cycle,groups:groups,list:list,has:has,toggle:toggle,size:size,rank:rank,matches:matches,languages:Object.keys(languages)};
 }());
