@@ -76,6 +76,19 @@ class PlayerScreen(context: Context, private val touch: Boolean) : FrameLayout(c
         isClickable = true          // a tap on it isn't a tap on the picture
     }
 
+    /** The times in the corners: beside the controls, or left on by themselves, dimmed. */
+    private fun corner() = text(sp * 0.85f, Color.WHITE).apply { setShadowLayer(3f * density, 0f, density, Color.BLACK); visibility = GONE }
+    private val topTimes = corner()
+    private val leftTimes = corner()
+    private val rightTimes = corner()
+    private val lowTimes = LinearLayout(context).apply {
+        orientation = LinearLayout.HORIZONTAL
+        setPadding(dp(36), 0, dp(36), dp(20))
+        addView(leftTimes, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
+        addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
+        addView(rightTimes, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
+    }
+
     private val panel = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
         setBackgroundColor(see(theme.background, 235))
@@ -117,8 +130,10 @@ class PlayerScreen(context: Context, private val touch: Boolean) : FrameLayout(c
             fun right() = LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { gravity = Gravity.END; rightMargin = dp(36); bottomMargin = dp(14) }
             addView(undo, right())
             addView(prompt, right())
+            addView(lowTimes, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
             addView(bar, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         }
+        addView(topTimes, LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.TOP or Gravity.END).apply { topMargin = dp(24); rightMargin = dp(36) })
         addView(low, LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.BOTTOM))
         addView(panel, LayoutParams(0, MATCH_PARENT, Gravity.END))
     }
@@ -133,6 +148,16 @@ class PlayerScreen(context: Context, private val touch: Boolean) : FrameLayout(c
         val v = if (t.isNullOrEmpty()) GONE else VISIBLE
         if (visibility != v) visibility = v
         if (v == VISIBLE && text.toString() != t) text = t
+    }
+
+    /** What each corner says ("" for nothing) and how bright; it eases there as the controls come and go. */
+    fun times(top: String, left: String, right: String, bright: Float) {
+        for ((v, t) in listOf(topTimes to top, leftTimes to left, rightTimes to right)) {
+            val new = v.visibility != VISIBLE && t.isNotEmpty()
+            v.say(t)
+            if (new) { v.animate().cancel(); v.alpha = 0f; v.tag = null }
+            if (t.isNotEmpty() && v.tag != bright) { v.tag = bright; v.animate().alpha(bright).setDuration(260).start() }
+        }
     }
 
     fun middle(t: String?) = middle.say(t)
