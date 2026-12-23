@@ -557,7 +557,8 @@ class MainActivity : Activity() {
         }
         if (event.keyCode == KeyEvent.KEYCODE_F1) { if (event.action == KeyEvent.ACTION_UP) { PosterHome.set(this, !PosterHome.on(this)); applyLook(); resetTo(Home.screen(this)) }; return true }
         // A key let go here but pressed somewhere else (Back in the player, which closed it) isn't a press here.
-        if (event.action == KeyEvent.ACTION_DOWN) held += event.keyCode
+        // Nor are the repeats of one still held down from there.
+        if (event.action == KeyEvent.ACTION_DOWN) { if (event.repeatCount == 0) held += event.keyCode else if (event.keyCode !in held) return true }
         else if (event.action == KeyEvent.ACTION_UP && !held.remove(event.keyCode)) return true
         // A game screen takes the arrows, OK and Play/Pause itself (Back still goes back).
         stack.lastOrNull()?.onKey?.let { handler ->
