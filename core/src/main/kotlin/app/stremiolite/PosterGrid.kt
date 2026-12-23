@@ -101,7 +101,7 @@ object PosterLinks {
             .let { u -> tmdb.replace(u) { m -> if (already.matches(m.groupValues[3])) m.value else m.groupValues[1] + "w300_and_h450_bestv2" + m.groupValues[4] } }
             .let { u -> hub.replace(u, "$1small$3") }
             .let { u -> if (tvdb.matches(u) && !u.substringBeforeLast('.').endsWith("_t")) tvdb.replace(u, "$1_t$2") else u }
-        Regex("tt\\d+").matches(id) -> "http://10.0.2.2:8000/h/$id.jpg"
+        Regex("tt\\d+").matches(id) -> "https://images.metahub.space/poster/small/$id/img"
         else -> ""
     }
 

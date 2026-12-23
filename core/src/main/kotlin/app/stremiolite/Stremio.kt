@@ -9,8 +9,8 @@ import java.net.URLEncoder
  * (github.com/Stremio/stremio-core, src/types/api). Not an official public API.
  */
 object Stremio {
-    private const val API = "http://10.0.2.2:8000/api/"
-    private const val LINK = "http://10.0.2.2:8000/link/"
+    private const val API = "https://api.strem.io/api/"
+    private const val LINK = "https://link.stremio.com/api/v2/"
 
     class ApiError(message: String) : Exception(message)
 
@@ -57,7 +57,10 @@ object Stremio {
         call("getUser", JSONObject().put("type", "GetUser").put("authKey", authKey)).optString("email")
 
     /** The add-on collection as raw JSON, so it can also be cached on disk. */
-    fun addonsJson(authKey: String): String = Http.get("http://10.0.2.2:8000/addons.json")
+    fun addonsJson(authKey: String): String = call(
+        "addonCollectionGet",
+        JSONObject().put("type", "AddonCollectionGet").put("authKey", authKey).put("update", true),
+    ).toString()
 
     /**
      * The collection with each add-on's manifest fetched live from the add-on itself.
