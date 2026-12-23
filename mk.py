@@ -71,5 +71,5 @@ man["resources"]=[r for r in man["resources"] if r!="subtitles"]+["subtitles"]; 
 json.dump(man,open("media/manifest.json","w")); json.dump({"addons":[{"transportUrl":"http://10.0.2.2:8000/manifest.json","transportName":"http","manifest":man}]},open("media/addons.json","w"))
 
 shutil.copy("testmedia/big.mkv","media/big.mkv"); open("media/big.mkv","ab").write(b"\xec\x01"+(v).to_bytes(7,"big")+bytes(v))
-for i,u in ((10,"big.mkv"),(11,"film.mkv?slow")):
+for i,u in ((10,"big.mkv"),(11,"gone.mkv")):
     f="media/stream/movie/tt80%05d.json"%i; o=json.load(open(f)); o["streams"][0]["url"]="http://10.0.2.2:8000/"+u; json.dump(o,open(f,"w"))
