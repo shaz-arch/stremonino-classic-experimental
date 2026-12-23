@@ -106,7 +106,7 @@ function start(item){
  clearInterval(ticker);ticker=setInterval(tick,500);
  if(ctx&&ctx.type==='series'&&!ctx.demo&&skips)skips.find(ctx.id,function(a){if(serial===mine&&ui){ui.segs=a;draw();}});draw();
 }
-function clearMedia(){clearTimeout(startTimer);clearTimeout(commitTimer);clearInterval(ticker);ticker=null;serial++;active=null;ui=null;dropFile();try{video.pause();video.removeAttribute('src');video.load();}catch(e){}}
+function clearMedia(){keepSmooth();clearTimeout(startTimer);clearTimeout(commitTimer);clearInterval(ticker);ticker=null;serial++;active=null;ui=null;dropFile();try{video.pause();video.removeAttribute('src');video.load();}catch(e){}}
 /** It wouldn't play: once more from the same spot if it had been, then the next best, then your choice. */
 function broke(text){
  if(mode!=='player'||!active)return;clearTimeout(startTimer);var item=active,at=video.currentTime||lastSaved;
@@ -127,16 +127,17 @@ function timed(){
  try{localStorage.setItem('stw-started',JSON.stringify(o));}catch(e){}
 }
 function played(){
- if(mode!=='player'||!ui)return;clearTimeout(startTimer);ui.loading=false;if(!started){started=true;timed();el('pBlack').className='p-black off';ui.shownAt=Date.now();}
+ if(mode!=='player'||!ui)return;clearTimeout(startTimer);ui.loading=false;if(!started){started=true;rests(true);timed();el('pBlack').className='p-black off';ui.shownAt=Date.now();}
  if(!playedHere)playedHere=Date.now();if(active&&!active.test&&ctx){carry.playing(ctx);if(ctx.metaId&&!ctx.demo&&active.provider)core.release(ctx.metaId,active);}draw();
 }
 // ── Your place ─────────────────────────────────────────────────────────
 function real(){return !!(ctx&&!ctx.demo&&active&&!active.test);}
+function rests(on){var c=window.StremoninoCatalogue;if(c&&c.rest)c.rest(on);}
 function save(done){if(!ctx||!active||active.test||!isFinite(video.duration)||!started)return;if(!done&&guard>0&&video.currentTime<guard-2)return;guard=0;media.save(ctx,video.currentTime,video.duration,done);lastSaved=video.currentTime;}
 function sendPlace(){if(playedHere&&real())carry.left(ctx);playedHere=0;}
 function changed(){if(window.StremoninoRefreshContinue)window.StremoninoRefreshContinue();}
 function leave(text){
- if(!mode)return;if(ui&&!ui.done)save(false);sendPlace();if(cancelFind)cancelFind();cancelFind=null;clearTimeout(early);clearMedia();mode='';screen.hidden=true;drawer.hidden=true;drawer.className='s-screen';found=[];subs=[];stops=[];saidWhy='';ctx=null;nextFn=null;cover(false);unfull();changed();if(app())app().refocus();if(text)say(text);
+ if(!mode)return;if(ui&&!ui.done)save(false);sendPlace();if(cancelFind)cancelFind();cancelFind=null;clearTimeout(early);clearMedia();mode='';screen.hidden=true;drawer.hidden=true;drawer.className='s-screen';found=[];subs=[];stops=[];saidWhy='';ctx=null;nextFn=null;cover(false);unfull();rests(false);changed();if(app())app().refocus();if(text)say(text);
 }
 // ── Moving through it ──────────────────────────────────────────────────
 function length(){return isFinite(video.duration)&&video.duration>0?video.duration:0;}
@@ -155,7 +156,7 @@ function note(t){el('pNote').textContent=t;clearTimeout(noteTimer);noteTimer=set
 function showBar(){if(!ui)return;ui.visible=true;ui.shownAt=Date.now();draw();}
 // ── Every half second ──────────────────────────────────────────────────
 function tick(){
- if(mode!=='player'||!ui)return;var now=Date.now(),t=video.currentTime,d=length(),paused=video.paused&&started;
+ if(mode!=='player'||!ui)return;var now=Date.now(),t=video.currentTime,d=length(),paused=video.paused&&started;smooth(now,t,paused);
  if(started&&!paused&&Math.abs(t-lastSaved)>=20)save(false);keepUp(now,t,paused);if(!ui||mode!=='player')return;
  if(ui.undo!==null&&now>ui.undoUntil)ui.undo=null;
  if(ui.visible&&started&&!paused&&ui.target===null&&!ui.choosing&&now-ui.shownAt>4500)ui.visible=false;
@@ -165,6 +166,25 @@ function tick(){
  nextCheck(now,t,d,paused);if(mode!=='player'||!ui)return;
  // Nothing on screen but the film: nothing to redraw.
  var bare=!ui.visible&&!ui.panel&&!ui.skip&&!ui.next&&!ui.still&&!ui.loading&&!ui.light&&ui.undo===null&&ui.target===null;if(!bare||!wasBare)draw();wasBare=bare;
+}
+// ── Smoothness: measured only, for You › Checks ────────────────────────
+/** The browser's own count of pictures shown and skipped, or null where it doesn't keep one. */
+function frames(){
+ try{if(video.getVideoPlaybackQuality){var q=video.getVideoPlaybackQuality();return {all:q.totalVideoFrames,lost:q.droppedVideoFrames};}}catch(e){}
+ return typeof video.webkitDecodedFrameCount==='number'?{all:video.webkitDecodedFrameCount,lost:video.webkitDroppedFrameCount||0}:null;
+}
+/** Adds up steady playing only: the few seconds after a start, a jump or a wait don't count. */
+function smooth(now,t,paused){
+ var s=ui.smooth||(ui.smooth={secs:0,all:0,lost:0,worst:0,late:0,stops:0}),f=frames(),was=s.was;s.was={now:now,t:t,f:f};
+ if(!was)return;var gone=(now-was.now)/1000,moved=(t-was.t)/(video.playbackRate||1);
+ if(!started||paused||ui.loading||video.seeking||moved<=0||Math.abs(moved-gone)>1.5||gone>5){s.calm=now+4000;return;}if(now<s.calm)return;
+ s.secs+=gone;if(gone>0.75)s.late++;if(!f||!was.f||f.all<was.f.all)return;var a=f.all-was.f.all,l=Math.max(0,f.lost-was.f.lost);s.all+=a;s.lost+=l;s.worst=Math.max(s.worst,l);
+}
+/** "0.4% of pictures skipped", for the panel. */
+function smoothWord(){var s=ui&&ui.smooth;return !s||s.secs<20?'measuring…':!s.all?'this TV doesn\'t count them':(s.lost/s.all*100).toFixed(1)+'% of pictures skipped';}
+function keepSmooth(){
+ var s=ui&&ui.smooth;if(!s||s.secs<20||!real())return;
+ try{localStorage.setItem('stw-smooth',JSON.stringify({name:ctx.title+(code()?' '+code():''),what:core.summary(active),mbps:Math.round(core.mbps(active,mins())*10)/10,secs:Math.round(s.secs),all:s.all,lost:s.lost,worst:s.worst,late:s.late,stops:s.stops,w:video.videoWidth,h:video.videoHeight}));}catch(e){}
 }
 // ── Keeping up ─────────────────────────────────────────────────────────
 var wasBare=false;
@@ -281,7 +301,7 @@ function panelRows(){
  subtitleFiles().slice(0,24).forEach(function(s){pick(s.name,ui.sub.kind==='file'&&ui.sub.url===s.url,function(){var l=core.language(s.lang);if(core.languages.indexOf(l)>=0)keepSub(l,s.from);ui.delay=0;useFile(s);drawPanel();});});
  head('Subtitle look');stepper('size',{80:'small',100:'normal',125:'large',150:'largest'}[core.get('scale')],function(){core.step('scale',-1);look_();},function(){core.step('scale',1);look_();});
  if(ui.sub.kind!=='off')stepper('out of time?',!ui.delay?'early · late':ui.delay<0?Math.abs(ui.delay)+' s sooner':ui.delay+' s later',function(){delay(0.25);},function(){delay(-0.25);});
- head('Picture');var F=['Fit','Fill','Stretch'],S=[0.75,1,1.25,1.5,1.75,2],f=F.indexOf(core.get('fit')),s=S.indexOf(video.playbackRate);if(s<0)s=1;
+ head('Picture');if(real())out.push({text:'smoothness: '+smoothWord(),dim:true});var F=['Fit','Fill','Stretch'],S=[0.75,1,1.25,1.5,1.75,2],f=F.indexOf(core.get('fit')),s=S.indexOf(video.playbackRate);if(s<0)s=1;
  stepper('size',core.get('fit').toLowerCase(),function(){core.set('fit',F[(f+2)%3]);fit();},function(){core.set('fit',F[(f+1)%3]);fit();});
  function speed(n){try{video.playbackRate=S[Math.max(0,Math.min(S.length-1,n))];}catch(e){note('speed can\'t be changed here');}}stepper('speed',S[s]===1?'normal':S[s]+'×',function(){speed(s-1);},function(){speed(s+1);});
  var a=lists('audioTracks');head('Languages');if(a.length>1)for(i=0;i<a.length;i++)(function(n){pick(a[n].label||core.language(a[n].language),a[n].enabled,function(){sound(n);});}(i));else out.push({text:a.length?a[0].label||core.language(a[0].language):'The TV\'s browser picks the sound',dim:true});
@@ -373,7 +393,7 @@ screen.addEventListener('touchstart',function(){document.body.classList.add('tou
 // ── What the video says ────────────────────────────────────────────────
 video.addEventListener('loadedmetadata',function(){if(mode!=='player'||!ui)return;if(!ui.t1)ui.t1=Date.now();if(placeholder()){broke('a short placeholder clip, not the real thing');return;}if(resumeAt>0){var to=resumeAt;resumeAt=0;try{video.currentTime=to;}catch(e){}}fit();pickSound();showSubtitles();draw();});
 video.addEventListener('playing',played);video.addEventListener('canplay',function(){if(mode==='player'&&ui){ui.loading=false;showSubtitles();if(video.paused&&!started)note('press OK to play');draw();}});
-video.addEventListener('waiting',function(){if(mode==='player'&&ui){ui.loading=true;draw();}});
+video.addEventListener('waiting',function(){if(mode==='player'&&ui){if(started&&!video.seeking&&ui.smooth)ui.smooth.stops++;ui.loading=true;draw();}});
 video.addEventListener('pause',function(){if(mode==='player'&&ui&&!video.ended){save(false);showBar();}});
 video.addEventListener('seeked',function(){if(mode==='player'&&ui)draw();});
 video.addEventListener('ended',finished);
