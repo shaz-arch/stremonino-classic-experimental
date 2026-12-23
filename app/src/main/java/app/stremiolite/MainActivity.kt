@@ -543,7 +543,7 @@ class MainActivity : Activity() {
             KeyEvent.KEYCODE_F2 -> { push(Streams.playBest(this, "movie", "tt8000009", "Glass House", "110 min", History.Watch("tt8000009", "movie", "Glass House", "2025", "tt8000009", "", "110 min", null, null), 0)); return true }
             KeyEvent.KEYCODE_F3 -> { push(Streams.playBest(this, "movie", "tt8000010", "Glass Road", "110 min", History.Watch("tt8000010", "movie", "Glass Road", "2025", "tt8000010", "", "110 min", null, null), 0)); return true }
             KeyEvent.KEYCODE_F4 -> { push(Profiles.chooser(this)); return true }
-            KeyEvent.KEYCODE_F5 -> { getSharedPreferences("own_player_audio", 0).edit().putString("timesKept", PlayerTimes.keptFor(3).joinToString(",")).commit(); return true }
+            KeyEvent.KEYCODE_F5 -> { Profiles.prefsFor(this, "settings").edit().putInt("player", Settings.players.indexOfFirst { it.pkg == Player.INTERNAL }).commit(); getSharedPreferences("own_player_audio", 0).edit().putString("timesKept", PlayerTimes.keptFor(3).joinToString(",")).commit(); return true }
             KeyEvent.KEYCODE_F6 -> { Profiles.rename(this, Profiles.current(this)!!.id, "Shaz"); return true }
         }
         if (event.keyCode == KeyEvent.KEYCODE_F1) { if (event.action == KeyEvent.ACTION_UP) { PosterHome.set(this, !PosterHome.on(this)); applyLook(); resetTo(Home.screen(this)) }; return true }
