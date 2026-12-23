@@ -2,7 +2,7 @@
 'use strict';
 // You, as Modern shows it on a stick: its sections down the left, the lit one's settings on the right.
 var kit=window.StremoninoKit,el=kit.el,make=kit.make,core=window.StremoninoCore,media=window.StremoninoMedia,account=window.StremoninoAccount,carry=window.StremoninoCarry,queue=window.StremoninoQueue,cat=window.StremoninoCatalogue,personal=window.StremoninoPersonal,ask=window.StremoninoAsk.ask;
-var VERSION='Stremonino Web 5.0',LAB='https://stremonino-vidaa-lab.foxyhamster32.chatgpt.site/media/',TEST={id:'tt0111161',name:'The Shawshank Redemption'};
+var VERSION='Stremonino Web 5.1',LAB='https://stremonino-vidaa-lab.foxyhamster32.chatgpt.site/media/',TEST={id:'tt0111161',name:'The Shawshank Redemption'};
 var home=el('youHome'),tabsBox=el('youTabs'),pane=el('youPane'),on=false,tab='Logins',inside=false,at=0,tabs=[],stops=[],spots=Object.create(null),status='',pairing=null,sure='',health=null,round=0,timer=null;
 function app(){return window.StremoninoApp;}
 function ui(){return window.StremoninoTitle;}
@@ -11,6 +11,12 @@ function say(t){ui().say(t);}
 function look(){
  document.body.setAttribute('data-theme',core.get('theme'));document.documentElement.style.setProperty('--cc-size',core.get('scale')+'%');var d=new Date(),who=name(core.slot);
  el('whoName').textContent=who;el('whoLetter').textContent=who.charAt(0).toUpperCase();el('tvClock').textContent=core.get('clock')==='On'?d.getHours()+':'+('0'+d.getMinutes()).slice(-2):'';
+}
+/** The name follows the account: the latest one, from whichever device. */
+var sending=false;
+function names(){
+ if(sending||!account.state().connected||!queue.ready())return;var s=queue.settings(),mine=core.named({name:s.name,at:s.nameAt});if(!mine)return;sending=true;
+ account.edit('setting',{id:'settings',type:'movie',name:'Settings'},{key:'profileName',on:mine},function(){setTimeout(function(){sending=false;},5000);});
 }
 function name(i){var n=core.profile(i);return /^Profile \d$/.test(n)&&String(i)===core.base?'Stremonino':n;}
 // ── Lines ──────────────────────────────────────────────────────────────
@@ -62,7 +68,7 @@ function drawLogins(){
  if(status)note(status,'amber');
  head('Other sign-ins on this TV');var row=add(make('div','y-people'));
  [1,2,3,4].forEach(function(i){circle(row,i,name(i),String(i)===core.base,'p'+i,function(){if(String(i)===core.slot){say('You\'re using '+name(i));return;}if(busy())return;if(String(i)===core.base?account.openMain():core.select(i))window.location.reload();else say('This TV wouldn\'t switch');});});
- line('Rename '+name(core.base),'',function(){ask({title:'Name for this sign-in',value:/^Profile \d$/.test(core.profile(core.base))?'':core.profile(core.base),most:24,ok:'Save'},function(v){if(v.trim()&&!core.rename(v))say('This TV wouldn\'t keep the name');look();draw();});},{more:true});
+ line('Rename '+name(core.base),'',function(){ask({title:'Name for this sign-in',value:/^Profile \d$/.test(core.profile(core.base))?'':core.profile(core.base),most:24,ok:'Save'},function(v){if(v.trim()&&!core.rename(v))say('This TV wouldn\'t keep the name');names();look();draw();});},{more:true});
  note('For a different Stremio account. Anyone using this TV can switch between them.');
 }
 function busy(){if(account.state().busy)say('One moment: your account is still loading');return account.state().busy;}
@@ -163,5 +169,5 @@ function show(focus){on=true;folkBad='';home.hidden=false;sure='';draw();if(focu
 function hide(){if(account.state().pairing){account.cancelPair();pairing=null;}on=false;home.hidden=true;status='';sure='';}
 look();setInterval(look,30000);
 setTimeout(function(){if(account.restore(function(err){status=err?'Couldn\'t sign in just now: '+err:'';if(err)say('Couldn\'t reach your Stremio account: '+err);draw();}))draw();},0);
-window.StremoninoYou={show:show,hide:hide,key:key,refocus:refocus,changed:function(){if(on&&home.getClientRects().length)draw();},at:function(t){tab=t;inside=false;}};
+window.StremoninoYou={show:show,hide:hide,key:key,refocus:refocus,changed:function(){names();look();if(on&&home.getClientRects().length)draw();},at:function(t){tab=t;inside=false;}};
 }());

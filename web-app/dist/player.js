@@ -18,7 +18,7 @@ function epLine(){return ctx?(ctx.episode||'').replace(/^S\d+ E\d+/,code()):'';}
 // ── Opening ────────────────────────────────────────────────────────────
 /** [context]: what to play; [next]: gives the episode after it; [auto]: Play best, else choose from the list. */
 function open(context,origin,next,auto){
- if(mode)return;ctx=context;nextFn=next||null;chain=!!auto;full();cover(true);look();
+ if(mode)return;ctx=context;nextFn=next||null;chain=!!auto;rush=false;full();cover(true);look();
 }
 /** A test clip or a link of your own: no title, and nothing is remembered. */
 function clip(item){if(mode)return;ctx=null;nextFn=null;chain=false;found=[];subs=[];failed=Object.create(null);full();cover(true);start(item);}
@@ -33,7 +33,7 @@ function scene(){
  el('findTitle').textContent=ctx.title;el('findEpisode').textContent=epLine();
 }
 function look(){
- if(cancelFind)cancelFind();clearTimeout(early);mode='finding';found=[];subs=[];result=null;best=null;failed=Object.create(null);why=Object.create(null);tries=0;only='';begun=Date.now();screen.hidden=true;drawer.hidden=false;scene();
+ if(cancelFind)cancelFind();dark();mode='finding';found=[];subs=[];result=null;best=null;failed=Object.create(null);why=Object.create(null);tries=0;only='';begun=Date.now();screen.hidden=true;drawer.hidden=false;scene();
  el('streamDrawer').hidden=chain;el('finding').hidden=!chain;el('findStatus').textContent='Finding streams…';if(!chain){mode='streams';drawStreams();}drawer.focus();
  var wanted=ctx,mine=++serial;
  function got(r,done){
@@ -41,11 +41,20 @@ function look(){
   if(mode==='player'){if(ui)ui.panel&&drawPanel();lateSubtitle();return;}
   if(mode==='streams'){drawStreams();return;}if(mode!=='finding')return;
   el('findStatus').textContent=found.length?found.length+' found'+(done?'':' so far')+'…':done?'':'Finding streams…';
-  if(done||r.streamsIn){clearTimeout(early);go();}else if(best&&!early)early=setTimeout(go,2500); // a slow add-on doesn't hold up one that has answered
+  // The count starts with the first stream worth playing, so a slow add-on doesn't hold the film up; whichever is best when it ends is the one.
+  if(best&&!rush){if(!counting)lights(go);}else if(done||r.streamsIn){dark();go();}else if(best&&!early)early=setTimeout(go,2500);
  }
- function go(){early=null;clearTimeout(early);if(mode!=='finding'||ctx!==wanted)return;if(!playBest())choose(found.length?'Play best left them all out. Choose one yourself, or change its limits in You › Streams.':'');}
+ function go(){dark();early=null;if(mode!=='finding'||ctx!==wanted)return;if(!playBest())choose(found.length?'Play best left them all out. Choose one yourself, or change its limits in You › Streams.':'');}
  early=null;var done=false;cancelFind=media.resolve(ctx,function(r){done=true;cancelFind=null;result=r;r.finished=true;got(r,true);},function(r){if(!done)got(r,false);})||null;if(done)cancelFind=null;
 }
+// ── The lights going down: 3, 2, 1, from the moment there's something to play ──
+var COUNT=3000,counting=null,rush=false,lightsUp=null;
+function lights(then){
+ var from=Date.now(),box=el('lights');box.className='';box.hidden=false;box.offsetWidth;box.className='go';el('finding').style.visibility='hidden';
+ function tell(){var left=from+COUNT-Date.now();if(left<=30){then();return;}var n=String(Math.ceil(left/1000));if(el('lightsNumber').textContent!==n)el('lightsNumber').textContent=n;counting=setTimeout(tell,Math.min(left,100));}
+ lightsUp=then;counting=1;tell();
+}
+function dark(){clearTimeout(counting);clearTimeout(early);counting=null;lightsUp=null;el('lights').hidden=true;el('lights').className='';el('finding').style.visibility='';}
 /** The running time: what the video says once it's open, else the title's. */
 function mins(){return ui&&started&&length()?length()/60:ctx&&ctx.minutes||(ctx&&ctx.type==='series'?45:110);}
 function ranked(){return core.rank(found,ctx&&ctx.metaId?core.release(ctx.metaId):null,mins()).filter(function(x){return !failed[x.url]&&!(ctx&&core.wrong(ctx.id,x));});}
@@ -137,7 +146,7 @@ function save(done){if(!ctx||!active||active.test||!isFinite(video.duration)||!s
 function sendPlace(){if(playedHere&&real())carry.left(ctx);playedHere=0;}
 function changed(){if(window.StremoninoRefreshContinue)window.StremoninoRefreshContinue();}
 function leave(text){
- if(!mode)return;if(ui&&!ui.done)save(false);sendPlace();if(cancelFind)cancelFind();cancelFind=null;clearTimeout(early);clearMedia();mode='';screen.hidden=true;drawer.hidden=true;drawer.className='s-screen';found=[];subs=[];stops=[];saidWhy='';ctx=null;nextFn=null;cover(false);unfull();rests(false);changed();if(app())app().refocus();if(text)say(text);
+ if(!mode)return;if(ui&&!ui.done)save(false);sendPlace();if(cancelFind)cancelFind();cancelFind=null;dark();clearMedia();mode='';screen.hidden=true;drawer.hidden=true;drawer.className='s-screen';found=[];subs=[];stops=[];saidWhy='';ctx=null;nextFn=null;cover(false);unfull();rests(false);changed();if(app())app().refocus();if(text)say(text);
 }
 // ── Moving through it ──────────────────────────────────────────────────
 function length(){return isFinite(video.duration)&&video.duration>0?video.duration:0;}
@@ -242,7 +251,7 @@ function nextCheck(now,t,d,paused){
 }
 function goNext(){
  if(!hasNext())return;var d=length(),done=ui.done||video.ended||ui.still||ui.next>0||ui.early||d&&d-video.currentTime<STILL,n=ctx.demo?media.demoContext(ctx.next):nextFn(ctx);if(!ui.done)save(!!done);sendPlace();if(!n){leave();return;}
- clearMedia();ctx=n;if(n.demo)nextFn=null;chain=true;look();
+ clearMedia();ctx=n;if(n.demo)nextFn=null;chain=true;rush=true;look();
 }
 function finished(){
  if(mode!=='player'||!ui)return;save(true);ui.done=true;ui.visible=true;
@@ -400,7 +409,7 @@ function endChoosing(){clearTimeout(commitTimer);ui.choosing=false;ui.target=nul
 document.addEventListener('keydown',function(e){
  if(!mode||e.defaultPrevented)return;var k=e.keyCode||e.which;if(k>=112&&k<=123||e.ctrlKey||e.metaKey||k>=173&&k<=175&&k!==179)return;
  e.preventDefault();if(mode==='player')playerKey(k,!!e.repeat);else if(mode==='streams'){if(k!==13||!e.repeat)streamKey(k);}
- else if(mode==='finding'){if(isBack(k))leave();else if(k===40||k===39){clearTimeout(early);choose('');}}
+ else if(mode==='finding'){if(isBack(k))leave();else if(k===13&&!e.repeat&&lightsUp)lightsUp();else if(k===40||k===39){dark();choose('');}}
 });
 // ── A finger or a mouse ────────────────────────────────────────────────
 var track=el('pTrack');

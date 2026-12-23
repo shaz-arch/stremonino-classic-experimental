@@ -50,8 +50,8 @@ var OPS={
   var b=a.filter(function(e){return !near(e);});if(v.clear)return b.length===a.length?a:b;b.push({id:v.video+'@'+Math.round(v.at),type:'',name:t.name,year:v.day});return b.slice(-400);});}},
  // One of your shared switches; everything else in that record (private keys too) is left as it is.
  setting:{ids:[ID.settings],go:function(w,t,v,now,recs){
-  var good=v.key==='subLang'?typeof v.on==='number'&&v.on%1===0&&v.on>=0&&v.on<14:['autoFollow','hideWatched'].indexOf(v.key)>=0&&typeof v.on==='boolean';if(!good)throw Error('That setting can\'t be changed here.');if(!recs[ID.settings])throw Error('Your settings aren\'t on your account yet: open Stremonino on your phone once.');
-  var o=read(recs[ID.settings],{});if(o[v.key]===v.on)return;o[v.key]=v.on;o.updated=now;w.out.push(write(recs[ID.settings],ID.settings,o,new Date(now).toISOString()));}},
+  var good=v.key==='profileName'?typeof v.on==='string'&&!!v.on.trim()&&v.on.length<=40:v.key==='subLang'?typeof v.on==='number'&&v.on%1===0&&v.on>=0&&v.on<14:['autoFollow','hideWatched'].indexOf(v.key)>=0&&typeof v.on==='boolean';if(!good)throw Error('That setting can\'t be changed here.');if(!recs[ID.settings])throw Error('Your settings aren\'t on your account yet: open Stremonino on your phone once.');
+  var o=read(recs[ID.settings],{});if(o[v.key]===v.on&&v.key!=='profileName')return;o[v.key]=v.on;if(v.key==='profileName')o.profileNameAt=now;o.updated=now;w.out.push(write(recs[ID.settings],ID.settings,o,new Date(now).toISOString()));}},
  // One playlist at a time; who it's for is kept.
  playlist:{ids:[ID.tiers],go:function(w,t,tier){w.list(ID.tiers,function(a){var was=a.filter(function(e){return e&&e.id===t.id;})[0];if(!tier)return was?without(a,t.id):a;var e=entry(t);e.year=tier;if(was&&was.show)e.show=was.show;return without(a,t.id).concat([e]);});}}
 };

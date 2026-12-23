@@ -442,3 +442,11 @@ body.playing .app,body.playing .t-page{display:none!important}
 .v-test button:focus{background:var(--amber);color:#1a1206;font-weight:700}
 .v-row{display:flex;max-width:860px;padding:9px 0;border-bottom:1px solid var(--line);font-size:19px}.v-row b{flex:1}.v-row span{color:var(--dim)}.v-row.good span{color:#8fd18f}.v-row.bad span{color:#f09a7a}
 .v-page .v-row:last-of-type{margin-bottom:20px}
+
+/* The lights going down: three, two, one before a film, as in Modern. */
+#lights{position:absolute;left:0;top:0;right:0;bottom:0;z-index:4}#lights[hidden]{display:none}
+.l-dark{position:absolute;left:0;top:0;right:0;bottom:0;background:#000;opacity:.55;transition:opacity 3s linear}#lights.go .l-dark{opacity:.94}
+.l-in{position:absolute;left:0;right:0;top:50%;margin-top:-88px;text-align:center}.l-in strong{display:block;margin-top:18px;font-size:26px}
+.l-ring{position:relative;width:104px;height:104px;margin:0 auto}.l-ring svg{width:104px;height:104px;transform:rotate(-90deg)}.l-ring circle{fill:none;stroke:var(--amber);stroke-width:4;opacity:.2}
+.l-ring .l-go{opacity:1;stroke-linecap:round;stroke-dasharray:289;stroke-dashoffset:289}#lights.go .l-go{stroke-dashoffset:0;transition:stroke-dashoffset 3s linear}
+.l-ring b{position:absolute;left:0;right:0;top:0;line-height:104px;font-size:38px}

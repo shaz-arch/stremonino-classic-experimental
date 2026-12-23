@@ -33,3 +33,15 @@ t=load();t.a.login('a','b',()=>{});t.a.openPerson(kids,'',e=>assert(!e));assert(
 assert(t.a.openMain());t=load();assert.equal(t.c.slot,'1');assert(t.a.restore(()=>{}));assert.equal(last(),'KEY_MAIN');
 closeApp();L['stw-slot']='"1-KID22"';t=load();assert(!t.a.restore(()=>{}));L['stw-slot']='"9-../../x"';assert.equal(load().c.slot,'1');
 console.log('PASS: Stremio profiles: listed, opened, PINs, kept apart, and signed out together');
+
+// A sign-in's name follows the account: the latest one wins, whichever device gave it.
+{const vm=require('vm'),fs=require('fs'),assert=require('assert');
+function tv(store){const s={document:{},window:{},localStorage:{getItem:k=>k in store?store[k]:null,setItem:(k,v)=>{store[k]=v;}}};s.window.document=s.document;vm.createContext(s);for(const n of ['best','core'])vm.runInContext(fs.readFileSync('dist/'+n+'.js','utf8'),s);return s.window.StremoninoCore;}
+let st={},c=tv(st);
+assert.equal(c.named({name:'Shaz',at:0}),null);assert.equal(c.profile('1'),'Shaz'); // none here: the account's
+assert.equal(c.named({name:'Profile 2',at:0}),'Shaz');                                // the account has only a stand-in: this one goes
+c.rename('Dad');assert.equal(c.named({name:'Shaz',at:5}),'Dad');                       // renamed here: sent
+assert.equal(c.named({name:'Papa',at:Date.now()+1e6}),null);assert.equal(c.profile('1'),'Papa'); // renamed elsewhere since
+assert.equal(c.named({name:'Papa',at:Date.now()+1e6}),null);
+st['stw-slot']='"1-KID22"';st['stw-subs']='[{"s":"1-KID22","name":"Kids","pin":false}]';c=tv(st);assert.equal(c.named({name:'X',at:9e15}),null);assert.equal(c.profile('1-KID22'),'Kids');
+console.log('PASS: names follow the account');}

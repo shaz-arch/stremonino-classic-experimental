@@ -19,7 +19,13 @@ var suffix=ending(slot);
 window.StremoninoSuffix=suffix;
 function profile(i){var x=sub(i);if(x)return x.name;var s=read('stw-name-'+i,'');return typeof s==='string'&&s.trim()?s.slice(0,24):'Profile '+i;}
 function select(i){return PLACE.test(String(i))&&save('stw-slot',String(i));}
-function rename(s){return !!s.trim()&&save('stw-name-'+base,s.trim().slice(0,24));}
+function rename(s){return !!s.trim()&&save('stw-name-'+base,s.trim().slice(0,24))&&save('stw-named-'+base,Date.now());}
+/** The name for this sign-in as the account has it ({name, at}); returns this TV's to send, if it's the later one. As SharedSettings.kt. */
+function named(acc){
+ if(slot!==base)return null;var auto=/^(Profile \d+|Me)?$/,mine=String(read('stw-name-'+base,'')||'').trim(),at=Number(read('stw-named-'+base,0))||0,theirs=String(acc.name||'').trim(),when=Number(acc.at)||0;
+ if(!auto.test(theirs)&&(when>at||auto.test(mine)||when===at&&!at)){if(theirs.slice(0,24)!==mine)save('stw-name-'+base,theirs.slice(0,24));if(when>at)save('stw-named-'+base,when);return null;}
+ return !auto.test(mine)&&(at>when||auto.test(theirs))?mine:null;
+}
 var options={limit:[0,1080,720,2160],size:[0,2,5,10,20,40],binge:['Off','Ask','Auto'],follow:['Manual','On playback'],theme:['Amber','Ocean','Forest','Rose'],clock:['Off','On'],scale:[100,125,150,80],skip:[0,30,60,90,120],fit:['Fit','Fill','Stretch'],intros:['Off','On'],slide:['Auto','On','Off']};
 var prefs=read('stw-options'+suffix,{});
 if(typeof prefs!=='object'||Array.isArray(prefs))prefs={};
@@ -146,5 +152,5 @@ function applyCode(raw){
  if(!portable.every(function(k,i){var value=options[k][Number(s.charAt(i+2))];if(value===undefined)return false;next[k]=value;return true;}))return false;
  if(!save('stw-options'+suffix,next))return false;prefs=next;return true;
 }
-window.StremoninoCore={subtitles:subtitles,wrong:function(video,x){return B.wrong(video,said(x));},types:TYPES,kind:kind,typeKey:typeKey,video:video,verdict:verdict,sees:sees,breaks:breaks,report:report,minutes:minutes,mbps:mbps,ceiling:ceiling,heavy:heavy,marks:marks,mark:mark,unmark:unmark,code:code,applyCode:applyCode,profile:profile,slot:slot,base:base,ending:ending,sub:sub,subs:subs,keepSub:keepSub,dropSubs:dropSubs,select:select,rename:rename,get:get,set:set,step:step,release:release,out:out,silent:silent,blind:blind,summary:summary,language:language,cycle:cycle,groups:groups,list:list,has:has,toggle:toggle,size:size,rank:rank,matches:matches,languages:Object.keys(languages)};
+window.StremoninoCore={named:named,subtitles:subtitles,wrong:function(video,x){return B.wrong(video,said(x));},types:TYPES,kind:kind,typeKey:typeKey,video:video,verdict:verdict,sees:sees,breaks:breaks,report:report,minutes:minutes,mbps:mbps,ceiling:ceiling,heavy:heavy,marks:marks,mark:mark,unmark:unmark,code:code,applyCode:applyCode,profile:profile,slot:slot,base:base,ending:ending,sub:sub,subs:subs,keepSub:keepSub,dropSubs:dropSubs,select:select,rename:rename,get:get,set:set,step:step,release:release,out:out,silent:silent,blind:blind,summary:summary,language:language,cycle:cycle,groups:groups,list:list,has:has,toggle:toggle,size:size,rank:rank,matches:matches,languages:Object.keys(languages)};
 }());
