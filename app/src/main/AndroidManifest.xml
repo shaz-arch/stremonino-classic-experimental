@@ -2,14 +2,14 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
-    <!-- Installing updates from inside the app -->
-    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- "Share this phone's videos": reading your videos (asked for only when you switch it on) -->
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
     <!-- Waiting for streams (phones): a notification, and the 6-hourly check kept after a restart -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Installing updates from inside the app -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <!-- TV app: no touchscreen needed, shows in the Fire TV / Android TV launcher -->
     <uses-feature android:name="android.software.leanback" android:required="false" />
@@ -44,13 +44,35 @@
             android:exported="true"
             android:launchMode="singleTask"
             android:screenOrientation="fullUser">
-            <!-- Experimental build must not claim the production app's deep links. -->
+            <!-- "Share my setup" links: stremonino://share?d=… (older stremiolean:// links still work) -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="stremonino" android:host="share" />
+                <data android:scheme="stremiolean" android:host="share" />
+            </intent-filter>
+            <!-- An add-on page's Install button (stremio://…/manifest.json) can install into Stremonino. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="stremio" />
+            </intent-filter>
+            <!-- Coming back from Google's file picker (My Drive videos) -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="com.googleusercontent.apps.1057144830851-oj132p8ogplug0mm685f20p0ilm61f2j" />
+            </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- The app's own player (Settings › Player › This app) -->
         <activity
             android:name=".ClassicPlayerActivity"
             android:exported="false"

@@ -43,7 +43,7 @@ import java.io.File
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 class ClassicPlayerActivity : Activity() {
     companion object {
-        private const val AUDIO_PREFS = "experimental_audio"
+        private const val AUDIO_PREFS = "own_player_audio"
         private fun prefs(context: Context) =
             context.getSharedPreferences(AUDIO_PREFS, Context.MODE_PRIVATE)
 
@@ -431,7 +431,6 @@ class ClassicPlayerActivity : Activity() {
     /** Puts the right subtitles on once the tracks are known, and again if the film is reopened (new times). */
     private fun pickSubtitles(p: ExoPlayer) {
         if (intent.getBooleanExtra("subtitles_off", false)) return
-        if (java.io.File("/sdcard/oldsubs").exists()) return
         val list = textTracks(p)
         if (list.isEmpty()) return
         val last = prefs(this).getString(titleKey(), null)

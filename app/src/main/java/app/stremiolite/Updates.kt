@@ -3,26 +3,13 @@ package app.stremiolite
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
-import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
 
-/**
- * Checks GitHub for a newer test build (at most every 30 minutes), and installs it on request.
- * Only this project's own releases: never the normal app's.
- */
+/** Checks GitHub for a newer build (at most every 30 minutes), and installs it on request. */
 object Updates {
-    private const val REPO = "shaz-arch/stremonino-classic-experimental"
-    private const val RELEASES = "https://api.github.com/repos/$REPO/releases?per_page=15"
-    private const val TAG = "experimental-build-"
-    private fun apk(build: Int) = "https://github.com/$REPO/releases/download/$TAG$build/stremonino-classic-experimental.apk"
-
-    /** The newest test build that has its app attached, or null (blocking). */
-    private fun newest(): Int? {
-        val all = JSONArray(Net.get(RELEASES))
-        return (0 until all.length()).mapNotNull { i ->
-            val o = all.optJSONObject(i) ?: return@mapNotNull null
-            o.optString("tag_name").takeIf { it.startsWith(TAG) && (o.optJSONArray("assets")?.length() ?: 0) > 0 }?.removePrefix(TAG)?.toIntOrNull()
-        }.maxOrNull()
-    }
+    private const val LATEST = "https://api.github.com/repos/shaz-arch/stremio-lite-/releases/latest"
+    private const val APK = "https://github.com/shaz-arch/stremio-lite-/releases/latest/download/stremio-lite.apk"
 
     /** The newer build number, once one has been found. */
     var available: Int? = null
@@ -33,8 +20,8 @@ object Updates {
     /** From Settings: check now and say what was found. */
     fun checkNow(app: MainActivity, done: () -> Unit) {
         app.toast("Checking for updates…")
-        Net.async({ newest() }) { r ->
-            val n = r.getOrNull()
+        Net.async({ JSONObject(Net.get(LATEST)).optString("tag_name") }) { r ->
+            val n = r.getOrNull()?.removePrefix("build-")?.toIntOrNull()
             when {
                 n == null -> app.toast("Couldn't check: ${r.exceptionOrNull()?.let { Net.describe(it) } ?: "no answer"}")
                 n > BuildConfig.VERSION_CODE -> { available = n; done() }
@@ -48,8 +35,8 @@ object Updates {
         val now = System.currentTimeMillis()
         if (now - lastCheck < EVERY_MS) return
         lastCheck = now
-        Net.async({ newest() }) { r ->
-            val n = r.getOrNull()
+        Net.async({ JSONObject(Net.get(LATEST)).optString("tag_name") }) { r ->
+            val n = r.getOrNull()?.removePrefix("build-")?.toIntOrNull()
             if (n != null && n > BuildConfig.VERSION_CODE) {
                 available = n
                 done()
@@ -76,7 +63,6 @@ object Updates {
             return
         }
         if (busy) { app.toast("Already downloading the update…"); return }
-        val build = available ?: return
         busy = true
         app.toast("Downloading the update…")
         Net.async({
@@ -86,7 +72,7 @@ object Updates {
             val id = pi.createSession(params)
             val session = pi.openSession(id)
             try {
-                val c = java.net.URL(apk(build)).openConnection() as java.net.HttpURLConnection
+                val c = java.net.URL(APK).openConnection() as java.net.HttpURLConnection
                 c.connectTimeout = 15_000; c.readTimeout = 30_000; c.instanceFollowRedirects = true
                 c.setRequestProperty("User-Agent", Http.userAgent)
                 if (c.responseCode != 200) throw Http.HttpError(c.responseCode)
@@ -122,9 +108,6 @@ object Updates {
                 (intent.extras?.get(Intent.EXTRA_INTENT) as? Intent)?.let { runCatching { app.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
             }
             android.content.pm.PackageInstaller.STATUS_SUCCESS -> app.toast("Updated")
-            android.content.pm.PackageInstaller.STATUS_FAILURE_CONFLICT, android.content.pm.PackageInstaller.STATUS_FAILURE_INCOMPATIBLE ->
-                app.toast("This build is signed differently: uninstall Stremonino Experimental, then install it with Downloader")
-            android.content.pm.PackageInstaller.STATUS_FAILURE_ABORTED -> app.toast("Update cancelled")
             else -> app.toast("The update didn't install" + (intent.getStringExtra(android.content.pm.PackageInstaller.EXTRA_STATUS_MESSAGE)?.let { ": $it" } ?: ""))
         }
         return true

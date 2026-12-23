@@ -3,7 +3,7 @@ on: { push: { branches: [classic-player-emulator] }, workflow_dispatch: {} }
 permissions: { contents: write }
 jobs:
   emu:
-    timeout-minutes: 14
+    timeout-minutes: 20
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -15,7 +15,7 @@ jobs:
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           mkdir -p media/p media/catalog/movie media/meta/movie; pip install -q pillow --break-system-packages || true
           python3 mk.py
-          chmod +x gradlew && ./gradlew :app:assembleDebug --no-daemon -q
+          chmod +x gradlew && keytool -genkeypair -keystore /tmp/t.jks -storepass testtest -keypass testtest -alias stremonino -keyalg RSA -validity 99 -dname CN=t && SIGNING_KEY_FILE=/tmp/t.jks SIGNING_PASSWORD=testtest ./gradlew :app:assembleRelease --no-daemon -q -PbuildNumber=99999 && ls -la app/build/outputs/apk/release
           cat > srv.js <<'J'
           const h=require('http'),f=require('fs');h.createServer((q,r)=>{const p='media'+q.url.split('?')[0];if(!f.existsSync(p)){r.writeHead(404);return r.end();}const n=f.statSync(p).size,m=/bytes=(\d+)-(\d*)/.exec(q.headers.range||''),a=m?+m[1]:0,b=m&&m[2]?+m[2]:n-1;r.writeHead(m?206:200,{'Content-Length':b-a+1,'Accept-Ranges':'bytes','Content-Range':`bytes ${a}-${b}/${n}`});f.createReadStream(p,{start:a,end:b}).pipe(r);}).listen(8000);
           J

@@ -8,23 +8,19 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "app.stremiolite.experimental"
+        applicationId = "app.stremiolite"
         minSdk = 22          // Android 5.1: every Fire TV Stick that runs Stremio
         targetSdk = 35
         // CI passes the GitHub build number, so the app can tell when a newer build is out.
         val build = (project.findProperty("buildNumber") as String?)?.toIntOrNull() ?: 1
         versionCode = build
-        versionName = "0.1.0-experimental (build $build)"
+        versionName = "1.46.0 (build $build)"
     }
 
     // One fixed key for every build, so each new version installs over the last.
     // The key is never in the repo: CI writes it from the GitHub secrets SIGNING_KEY (base64) and SIGNING_PASSWORD.
     val keyFile = System.getenv("SIGNING_KEY_FILE")?.let { file(it) }
     signingConfigs {
-        // Test builds: the shared key the workflow keeps, so each installs over the last.
-        System.getenv("TEST_KEY_FILE")?.let { file(it) }?.takeIf { it.isFile }?.let { key ->
-            getByName("debug") { storeFile = key; storePassword = "android"; keyAlias = "androiddebugkey"; keyPassword = "android" }
-        }
         create("fixed") {
             if (keyFile != null && keyFile.isFile) {
                 storeFile = keyFile
@@ -68,9 +64,9 @@ android {
 // (3.3.3 is the last release that runs on Android 5).
 dependencies {
     implementation(project(":core"))
+    implementation("com.google.zxing:core:3.3.3")
+    // The app's own player, with the same sound decoder as Modern.
     implementation("androidx.media3:media3-exoplayer:1.5.1")
     implementation("androidx.media3:media3-ui:1.5.1")
-    // Same native audio extension as Modern; no second video engine.
     implementation("org.jellyfin.media3:media3-ffmpeg-decoder:1.5.0+1")
-    implementation("com.google.zxing:core:3.3.3")
 }

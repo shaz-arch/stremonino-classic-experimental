@@ -7,12 +7,12 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 
-/** Plays in the app's own player ([ClassicPlayerActivity]), or in VLC or another app chosen in Settings. */
+/** Plays in VLC, another app chosen in Settings, or the app's own player ([ClassicPlayerActivity]). */
 object Player {
     const val REQUEST_PLAY = 7
     const val VLC = "org.videolan.vlc"
     const val JUST_PLAYER = "com.brouken.player"
-    const val INTERNAL = "stremonino.internal.experimental"
+    const val INTERNAL = "stremonino.internal"
 
     /** Finds the next episode's streams early, while the app's own player shows the end of this one. */
     var nextSoon: (() -> Unit)? = null

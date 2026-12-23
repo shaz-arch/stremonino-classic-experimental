@@ -41,7 +41,7 @@ class PosterHome(app: MainActivity, private val open: (Part) -> Unit) : Board(ap
     }
 
     companion object {
-        fun on(c: Context) = Profiles.prefsFor(c, "settings").getBoolean("posterHome", true) && onTv(c)
+        fun on(c: Context) = Profiles.prefsFor(c, "settings").getBoolean("posterHome", false) && onTv(c)
         /** It's drawn for a remote; a phone has Modern. */
         fun onTv(c: Context) = true
         fun set(c: Context, on: Boolean) = Profiles.prefsFor(c, "settings").edit().putBoolean("posterHome", on).apply()

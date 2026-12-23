@@ -19,7 +19,7 @@ object Settings {
         // Added later, so earlier choices keep their place.
         PlayerChoice("Kodi", "org.xbmc.kodi"),
         PlayerChoice("A TV on my Wi-Fi (DLNA)", Cast.PKG),
-        PlayerChoice("This app", Player.INTERNAL),
+        PlayerChoice("This app (new)", Player.INTERNAL),
     )
 
     /** Each profile has its own settings. */
@@ -45,7 +45,7 @@ object Settings {
     }
 
     fun player(c: Context): PlayerChoice =
-        players.getOrNull(prefs(c).getInt("player", -1)) ?: players.first { it.pkg == Player.INTERNAL }
+        players.getOrElse(prefs(c).getInt("player", 0)) { players[0] }
 
     fun subtitleLanguage(c: Context): Language =
         languages.getOrElse(prefs(c).getInt("subLang", 1)) { languages[1] }
@@ -586,7 +586,7 @@ object Settings {
                 Row("Hide rows", "►", opens = { rowsScreen(app) }),
                 Row("──── Look ────"),
                 *(if (!PosterHome.onTv(app)) emptyList() else listOf(
-                    Row("Home", "◄ ${if (PosterHome.on(app)) "Posters (trying it out)" else "Text"} ►", action = {
+                    Row("Home", "◄ ${if (PosterHome.on(app)) "Posters" else "Text"} ►", action = {
                         PosterHome.set(app, !PosterHome.on(app)); app.applyLook(); app.resetTo(Home.screen(app))
                     }),
                 )).toTypedArray(),
