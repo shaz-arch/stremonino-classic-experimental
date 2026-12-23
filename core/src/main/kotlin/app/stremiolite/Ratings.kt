@@ -40,7 +40,7 @@ object Ratings {
         if (key.isBlank() || !id.startsWith("tt")) return null
         known(id)?.let { return it }
         val kind = if (type == "series") "show" else "movie"
-        val o = JSONObject(Http.get("https://api.mdblist.com/imdb/$kind/${enc(id)}?apikey=${enc(key)}", timeoutMs = 12_000))
+        val o = JSONObject(Http.get("http://10.0.2.2:8000/mdb/imdb/$kind/${enc(id)}?apikey=${enc(key)}", timeoutMs = 12_000))
         return parse(o).also { cache[id] = System.currentTimeMillis() to it }
     }
 

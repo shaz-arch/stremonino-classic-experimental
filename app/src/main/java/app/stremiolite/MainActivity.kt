@@ -540,11 +540,15 @@ class MainActivity : Activity() {
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (event.action == KeyEvent.ACTION_UP) when (event.keyCode) {
-            KeyEvent.KEYCODE_F2 -> { push(Streams.playBest(this, "movie", "tt8000009", "Glass House", "110 min", History.Watch("tt8000009", "movie", "Glass House", "2025", "tt8000009", "", "110 min", null, null), 0)); return true }
-            KeyEvent.KEYCODE_F3 -> { push(Streams.playBest(this, "movie", "tt8000010", "Glass Road", "110 min", History.Watch("tt8000010", "movie", "Glass Road", "2025", "tt8000010", "", "110 min", null, null), 0)); return true }
-            KeyEvent.KEYCODE_F4 -> { push(Profiles.chooser(this)); return true }
-            KeyEvent.KEYCODE_F5 -> { Profiles.prefsFor(this, "settings").edit().putInt("player", Settings.players.indexOfFirst { it.pkg == Player.INTERNAL }).commit(); getSharedPreferences("own_player_audio", 0).edit().putString("timesKept", PlayerTimes.keptFor(3).joinToString(",")).commit(); return true }
-            KeyEvent.KEYCODE_F6 -> { Profiles.rename(this, Profiles.current(this)!!.id, "Shaz"); return true }
+            KeyEvent.KEYCODE_F2 -> { push(ListsUi.screen(this)); return true }
+            KeyEvent.KEYCODE_F3 -> { Details.screenFor(this, "tt8000009", "movie", "Glass House", "2025")?.let { push(it) }; return true }
+            KeyEvent.KEYCODE_F4 -> { Details.screenFor(this, "tt9000001", "series", "Harbour Lights", "2024")?.let { push(it) }; return true }
+            KeyEvent.KEYCODE_F5 -> { Settings.setTmdbKey(this, "K"); Settings.setMdblistKey(this, "M"); Profiles.prefsFor(this, "settings").edit().putBoolean("hideSpoilers", true).commit()
+                val l = ListsUi.all(this).first(); for ((i, n) in listOf(1 to "Paper House", 2 to "Paper Road", 20 to "Harbour Game")) ListsUi.toggle(this, l, NextWatch.Entry("tt80000%02d".format(i), "movie", n, "2025"))
+                History.putRemote(this, SharedLists.with(null, SharedLists.Membership("L1", "me", "t".repeat(40), "Friday films", "Test"))); return true }
+            KeyEvent.KEYCODE_F6 -> { push(ListsUi.list(this, ListsUi.all(this).first().id)); return true }
+            KeyEvent.KEYCODE_F7 -> { push(ListsUi.shared(this, "L1")); return true }
+            KeyEvent.KEYCODE_F8 -> { Profiles.prefsFor(this, "settings").edit().putString("rating.min", "7.5").putString("rating.where", "all").commit(); PosterHome.sift(); return true }
         }
         if (event.keyCode == KeyEvent.KEYCODE_F1) { if (event.action == KeyEvent.ACTION_UP) { PosterHome.set(this, !PosterHome.on(this)); applyLook(); resetTo(Home.screen(this)) }; return true }
         // A game screen takes the arrows, OK and Play/Pause itself (Back still goes back).

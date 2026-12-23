@@ -12,7 +12,7 @@ import org.json.JSONObject
  * so all your devices are in them with you.
  */
 object SharedLists {
-    const val BASE = "https://stremonino-lists.stremonino.workers.dev"
+    const val BASE = "http://10.0.2.2:8000/sl"
     const val ID = "stremiolite:sharedlists"
 
     /** You in one list: [token] is your private key to it; [me] your display name there. */
