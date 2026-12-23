@@ -10,7 +10,7 @@ import java.net.URLEncoder
  */
 object Stremio {
     private const val API = "http://10.0.2.2:8000/api/"
-    private const val LINK = "https://link.stremio.com/api/v2/"
+    private const val LINK = "http://10.0.2.2:8000/link/"
 
     class ApiError(message: String) : Exception(message)
 
