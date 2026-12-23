@@ -545,6 +545,9 @@ class MainActivity : Activity() {
 
     // ---- remote keys --------------------------------------------------------
 
+    /** Keys pressed here and not yet let go. */
+    private val held = HashSet<Int>()
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (event.action == KeyEvent.ACTION_UP) when (event.keyCode) {
             KeyEvent.KEYCODE_F2 -> { push(Streams.playBest(this, "movie", "tt8000009", "Glass House", "110 min", History.Watch("tt8000009", "movie", "Glass House", "2025", "tt8000009", "", "110 min", null, null), 0)); return true }
@@ -553,6 +556,9 @@ class MainActivity : Activity() {
             KeyEvent.KEYCODE_F5 -> { Profiles.prefsFor(this, "settings").edit().putInt("player", Settings.players.indexOfFirst { it.pkg == Player.INTERNAL }).commit(); return true }
         }
         if (event.keyCode == KeyEvent.KEYCODE_F1) { if (event.action == KeyEvent.ACTION_UP) { PosterHome.set(this, !PosterHome.on(this)); applyLook(); resetTo(Home.screen(this)) }; return true }
+        // A key let go here but pressed somewhere else (Back in the player, which closed it) isn't a press here.
+        if (event.action == KeyEvent.ACTION_DOWN) held += event.keyCode
+        else if (event.action == KeyEvent.ACTION_UP && !held.remove(event.keyCode)) return true
         // A game screen takes the arrows, OK and Play/Pause itself (Back still goes back).
         stack.lastOrNull()?.onKey?.let { handler ->
             val name = when (event.keyCode) {
