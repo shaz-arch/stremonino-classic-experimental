@@ -2,7 +2,7 @@
 'use strict';
 // You, as Modern shows it on a stick: its sections down the left, the lit one's settings on the right.
 var kit=window.StremoninoKit,el=kit.el,make=kit.make,core=window.StremoninoCore,media=window.StremoninoMedia,account=window.StremoninoAccount,carry=window.StremoninoCarry,queue=window.StremoninoQueue,cat=window.StremoninoCatalogue,personal=window.StremoninoPersonal,ask=window.StremoninoAsk.ask;
-var VERSION='Stremonino Web 4.6',LAB='https://stremonino-vidaa-lab.foxyhamster32.chatgpt.site/media/',TEST={id:'tt0111161',name:'The Shawshank Redemption'};
+var VERSION='Stremonino Web 4.7',LAB='https://stremonino-vidaa-lab.foxyhamster32.chatgpt.site/media/',TEST={id:'tt0111161',name:'The Shawshank Redemption'};
 var home=el('youHome'),tabsBox=el('youTabs'),pane=el('youPane'),on=false,tab='Logins',inside=false,at=0,tabs=[],stops=[],spots=Object.create(null),status='',pairing=null,sure='',health=null,round=0,timer=null;
 function app(){return window.StremoninoApp;}
 function ui(){return window.StremoninoTitle;}
@@ -66,7 +66,7 @@ function shared(key,want){say('Saving…');account.edit('setting',{id:'settings'
 function languages(first){return first.concat(core.languages.map(function(l){return [l,l];}));}
 function drawWatching(){
  var c=media.pref('captions'),a=media.pref('audio'),ok=account.state().connected&&queue.ready(),set=queue.settings();
- line('Subtitles',c==='First available'?'any':c,function(){pickFrom('Subtitles','A subtitle file in this language when your add-ons have one, otherwise the video\'s own.',languages([['Off','Off']]).concat([['First available','Any language']]),c,function(v){media.set('captions',v);});},{more:true});
+ line('Subtitles',c==='First available'?'any':c,function(){pickFrom('Subtitles','A subtitle file in this language when your add-ons have one, otherwise the video\'s own.',languages([['Off','Off']]).concat([['First available','Any language']]),c,function(v){media.set('captions',v);var i=media.subtitleLanguages.indexOf(v);if(ok&&set.subLang>=0&&i>=0&&i!==set.subLang)shared('subLang',i);});},{more:true});
  choice('Subtitle size',{80:'small',100:'normal',125:'large',150:'largest'}[core.get('scale')],function(){core.cycle('scale');look();draw();});
  line('Sound',a==='Auto'?'the video\'s own':a,function(){pickFrom('Sound','Chosen when a video has more than one language and the TV\'s browser lets it be changed.',languages([['Auto','The video\'s own']]),a,function(v){media.set('audio',v);});},{more:true});
  toggle('Autoplay next episode',core.get('binge')==='Auto',function(){core.set('binge',core.get('binge')==='Auto'?'Off':'Auto');draw();});

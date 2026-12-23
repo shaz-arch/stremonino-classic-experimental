@@ -110,7 +110,7 @@ function rank(items,prior,mins){
   return {x:x,score:n-tv(x,mins),i:i};
  }).filter(Boolean).sort(function(a,b){return b.score-a.score||a.i-b.i;}).map(function(a){return a.x;});
 }
-var languages={English:'en eng english',French:'fr fra fre french',Spanish:'es spa spanish',German:'de deu ger german',Italian:'it ita italian',Portuguese:'pt por portuguese',Hindi:'hi hin hindi',Urdu:'ur urd urdu',Arabic:'ar ara arabic',Punjabi:'pa pan punjabi'};
+var languages={English:'en eng english',French:'fr fra fre french',Spanish:'es spa spanish',German:'de deu ger german',Italian:'it ita italian',Portuguese:'pt por portuguese',Hindi:'hi hin hindi',Urdu:'ur urd urdu',Arabic:'ar ara arabic',Punjabi:'pa pan punjabi',Polish:'pl pol polish',Turkish:'tr tur turkish',Dutch:'nl nld dut dutch'};
 function matches(lang,s){return !!languages[lang]&&languages[lang].split(' ').indexOf(String(s||'').toLowerCase().trim().split(/[^a-z]/)[0])>=0;}
 function language(s){var c=String(s||'').toLowerCase().trim().split(/[^a-z]/)[0],n=Object.keys(languages).filter(function(k){return languages[k].split(' ').indexOf(c)>=0;})[0];return n||(c&&c!=='und'?String(s).trim().charAt(0).toUpperCase()+String(s).trim().slice(1):'Unknown');}
 function marks(id){

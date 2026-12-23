@@ -41,6 +41,8 @@ const film={id:'tt1',type:'movie',name:'Film (2025)',year:'2025'},show={id:'tt9'
  assert.match(await edit('setting',film,{key:'autoFollow',on:true}),/aren't on your account/);
  rec('settings',{autoFollow:false,tmdbKey:'PRIVATE',layout:'{}',updated:5});assert.equal(await edit('setting',film,{key:'autoFollow',on:true}),null);let st=body('settings');assert(st.autoFollow===true&&st.tmdbKey==='PRIVATE'&&st.layout==='{}'&&st.updated>5);assert(Q.settings().autoFollow);
  assert.match(await edit('setting',film,{key:'tmdbKey',on:true}),/can't be changed/);assert.equal(body('settings').tmdbKey,'PRIVATE');
+ assert.equal(Q.settings().subLang,-1);assert.equal(await edit('setting',film,{key:'subLang',on:2}),null);assert.equal(body('settings').subLang,2);assert.equal(body('settings').tmdbKey,'PRIVATE');assert.equal(Q.settings().subLang,2);
+ assert.match(await edit('setting',film,{key:'subLang',on:99}),/can't be changed/);assert.match(await edit('setting',film,{key:'subLang',on:true}),/can't be changed/);
  // Lists and playlists
  assert.equal(await edit('list',film,{list:'a',on:true}),null);assert.deepEqual(ids('mylist:a'),['tt1']);assert(Q.title('tt1','movie').lists[0].on);assert.match(await edit('list',film,{list:'gone',on:true}),/isn't on your account/);
  assert.equal(await edit('playlist',film,'main'),null);assert.equal(body('tiers')[0].year,'main');assert.equal(body('tiers')[0].show,'me');assert.equal(await edit('playlist',film,''),null);assert.deepEqual(body('tiers'),[]);

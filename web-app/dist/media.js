@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-var prefs={quality:'Auto',audio:'Auto',captions:'English',seek:'10'},providers=[],history=[],PREF='stremonino-web-prefs-v1'+(window.StremoninoSuffix||''),HIST='stremonino-web-progress-v1'+(window.StremoninoSuffix||'');
+var prefs={quality:'Auto',audio:'Auto',captions:'English',seek:'10',subSeen:''},providers=[],history=[],PREF='stremonino-web-prefs-v1'+(window.StremoninoSuffix||''),HIST='stremonino-web-progress-v1'+(window.StremoninoSuffix||'');
 var lab='https://stremonino-vidaa-lab.foxyhamster32.chatgpt.site/media/';
 function read(key,fallback){try{return JSON.parse(localStorage.getItem(key)||'null')||fallback;}catch(e){return fallback;}}
 function write(key,data){try{localStorage.setItem(key,JSON.stringify(data));}catch(e){}}
@@ -75,7 +75,11 @@ function resolve(ctx,done,progress){if(ctx.demo){done({streams:[{url:lab+'advanc
  r.listeners.push(me);if(progress&&(r.out.streams.length||r.out.subtitles.length))progress(r.out);
  return function(){r.drop(me);if(!r.kept&&!r.listeners.length)r.stop();};
 }
-function pref(k){return prefs[k];}
+/** Your subtitle language follows your account: these are its numbers there (Languages.kt), so the order must stay the same. */
+var SUBS=['Off','English','Urdu','Hindi','Punjabi','Arabic','French','Spanish','German','Italian','Portuguese','Polish','Turkish','Dutch'];
+/** Changed on another device since this TV last looked: take it. A choice made only here (Any language) stays until then. */
+function follow(){var q=window.StremoninoQueue,n=q&&q.settings&&q.ready()?q.settings().subLang:-1;if(n>=0&&SUBS[n]&&prefs.subSeen!==String(n)){prefs.subSeen=String(n);prefs.captions=SUBS[n];write(PREF,prefs);}}
+function pref(k){if(k==='captions')follow();return prefs[k];}
 function set(k,v){prefs[k]=v;write(PREF,prefs);}
 function cycle(k){var values={quality:['Auto','Highest first','Lowest first'],audio:['Auto'].concat(window.StremoninoCore?window.StremoninoCore.languages:['English']),captions:['Off','First available'].concat(window.StremoninoCore?window.StremoninoCore.languages:['English']),seek:['10','30','60']}[k];prefs[k]=values[(values.indexOf(prefs[k])+1)%values.length];write(PREF,prefs);return prefs[k];}
 function order(items){var list=items.slice();if(prefs.quality!=='Auto')list.sort(function(a,b){if(!a.quality&&!b.quality)return 0;if(!a.quality)return 1;if(!b.quality)return -1;return prefs.quality==='Lowest first'?a.quality-b.quality:b.quality-a.quality;});return list;}
@@ -88,5 +92,5 @@ function save(ctx,position,duration,complete){if(!ctx||!isFinite(position)||!isF
 function list(){var seen=Object.create(null);return combined().filter(function(h){var k=h.context.metaId||h.context.id;if(seen[k])return false;seen[k]=true;return !h.completed&&(h.nextUp||h.position>=5&&h.duration-h.position>2);}).slice(0,24);}
 function localHistory(){return history.filter(function(h){return !h.nextUp&&!h.context.demo;}).slice();}
 function removeLocal(id){history=history.filter(function(h){return h.context.id!==id;});write(HIST,history);}
-window.StremoninoMedia={streams:streams,early:early,forget:forget,validURL:validURL,add:add,syncAccountAddons:syncAccountAddons,clearAccountAddons:clearAccountAddons,providers:function(){return providers.slice();},remove:function(i){providers.splice(i,1);},resolve:resolve,demoContext:demoContext,pref:pref,set:set,cycle:cycle,order:order,find:find,localProgress:localProgress,watched:watched,save:save,list:list,localHistory:localHistory,raw:function(){return history.slice();},removeLocal:removeLocal,clear:function(){history=[];write(HIST,history);}};
+window.StremoninoMedia={subtitleLanguages:SUBS,streams:streams,early:early,forget:forget,validURL:validURL,add:add,syncAccountAddons:syncAccountAddons,clearAccountAddons:clearAccountAddons,providers:function(){return providers.slice();},remove:function(i){providers.splice(i,1);},resolve:resolve,demoContext:demoContext,pref:pref,set:set,cycle:cycle,order:order,find:find,localProgress:localProgress,watched:watched,save:save,list:list,localHistory:localHistory,raw:function(){return history.slice();},removeLocal:removeLocal,clear:function(){history=[];write(HIST,history);}};
 }());

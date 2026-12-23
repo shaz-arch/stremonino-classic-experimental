@@ -106,5 +106,5 @@ fun basket(): JSONArray {
 
 fun main(a: Array<String>) {
     java.io.File(a[0], "best.fixture.json").writeText(best().toString() + "\n")
-    java.io.File(a[0], "basket.fixture.json").writeText(JSONObject().put("now", NOW).put("cases", basket()).toString() + "\n")
+    java.io.File(a[0], "basket.fixture.json").writeText(JSONObject().put("now", NOW).put("cases", basket()).put("languages", JSONArray(Languages.all.map { it.name })).toString() + "\n")
 }
