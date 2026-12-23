@@ -1,7 +1,7 @@
 (function(){
 'use strict';
 // No proxy, third-party scripts or logging. Optional trusted-device session storage; passwords never stored.
-var API='https://api.strem.io/api/', key='', pending=null, generation=0, stats=null, pairing=false, pollTimer=null, libraryBusy=false, rememberKey='stremonino-web-trusted-session-v1'+(window.StremoninoSuffix||''), rememberDays=7;
+var API='https://api.strem.io/api/', key='', pending=null, generation=0, stats=null, pairing=false, pollTimer=null, libraryBusy=false, rememberDays=7;
 function request(method,body,done){
  var x=new XMLHttpRequest(),finished=false;
  function end(err,result){if(finished)return;finished=true;done(err,result);}
@@ -33,18 +33,51 @@ function pull(done){
  if(!key||pending||pairing||libraryBusy)return done('Account is busy.');var token=generation;
  libraryBusy=true;request('datastoreGet',{authKey:key,collection:'libraryItem',ids:[],all:true},function(error,records){if(token!==generation)return;libraryBusy=false;if(error||!Array.isArray(records))return done(error||'Unexpected answer from Stremio.');window.StremoninoQueue.set(records);window.StremoninoCatalogue.setLibrary(records,null);done(null);});
 }
-function forget(){try{localStorage.removeItem(rememberKey);}catch(e){}}
-function remembered(){try{var v=JSON.parse(localStorage.getItem(rememberKey)||'null');if(v&&typeof v.key==='string'&&v.key&&v.expires>Date.now())return v;forget();}catch(e){}return null;}
-function remember(on){if(!on){forget();return true;}if(!key)return false;try{localStorage.setItem(rememberKey,JSON.stringify({key:key,expires:Date.now()+rememberDays*86400000}));return true;}catch(e){return false;}}
+// Two places a sign-in is kept: this TV (Stay signed in), or only until the app closes (moving between profiles reloads it).
+var TV='stremonino-web-trusted-session-v1',OPEN='stremonino-web-open-session-v1',mine=window.StremoninoSuffix||'';
+function forget(){drop(mine);}
+function drop(end){try{localStorage.removeItem(TV+end);}catch(e){}try{window.sessionStorage.removeItem(OPEN+end);}catch(e){}}
+function onTV(end){try{var v=JSON.parse(localStorage.getItem(TV+end)||'null');if(v&&typeof v.key==='string'&&v.key&&v.expires>Date.now())return v;localStorage.removeItem(TV+end);}catch(e){}return null;}
+function whileOpen(end){try{var v=JSON.parse(window.sessionStorage.getItem(OPEN+end)||'null');if(v&&typeof v.key==='string'&&v.key)return v;}catch(e){}return null;}
+function keepOnTV(end,k){try{localStorage.setItem(TV+end,JSON.stringify({key:k,expires:Date.now()+rememberDays*86400000}));return true;}catch(e){return false;}}
+function keepOpen(end,k){try{window.sessionStorage.setItem(OPEN+end,JSON.stringify({key:k}));return true;}catch(e){return false;}}
+function remembered(){return onTV(mine);}
+function remember(on){if(!on){forget();if(key)keepOpen(mine,key);return true;}return !!key&&keepOnTV(mine,key);}
+// ── Stremio's own profiles on one sign-in (StremioProfiles.kt) ─────────
+function mainKey(){var c=window.StremoninoCore;if(!c)return key;if(c.slot===c.base)return key;var end=c.ending(c.base),v=onTV(end)||whileOpen(end);return v?v.key:'';}
+/** Everyone on this sign-in: [{id, name, pin, main}], the main login first. */
+function people(done){
+ var k=mainKey();if(!k)return done('The main login isn\'t signed in on this TV any more.');
+ request('getUser',{type:'GetUser',authKey:k},function(err,u){
+  if(err||!u||typeof u!=='object')return done(err||'Unexpected answer from Stremio.');
+  var id=String(u._id||''),main=u.parent_id&&u.parent_id!=='null'?String(u.parent_id):id,prefs=u.premiumPrefs||u.premium_prefs||{},map=prefs.userProfiles||prefs.user_profiles||{},list=[];
+  Object.keys(map).forEach(function(p){var x=map[p];if(!x||typeof x!=='object'||!/^[A-Za-z0-9_-]{4,64}$/.test(p))return;list.push({id:p,name:typeof x.name==='string'&&x.name.trim()?x.name.trim().slice(0,24):'Profile',pin:x.hasPin===true,main:p===main});});
+  list.sort(function(a,b){return a.main!==b.main?a.main?-1:1:a.id<b.id?-1:1;});done(null,list);
+ });
+}
+/** Opens one of them here ([pin]: "" if it has none). Then the page has to load again, as that profile. */
+function openPerson(p,pin,done){
+ var c=window.StremoninoCore,k=mainKey(),place=c.base+'-'+p.id,end=c.ending(place),tv=!!onTV(c.ending(c.base));if(!k)return done('The main login isn\'t signed in on this TV any more.');
+ request('premiumPrefs/authenticateProfile',{type:'AuthenticateProfile',authKey:k,profileId:p.id,pin:pin||''},function(err,r){
+  if(err||!r||typeof r.authKey!=='string'||!r.authKey)return done(err?/rejected/.test(err)?p.pin?'That PIN wasn\'t right':'Stremio wouldn\'t open that profile':err:'Unexpected answer from Stremio.');
+  if(!c.sub(place))['stw-options','stremonino-web-prefs-v1'].forEach(function(n){try{var v=localStorage.getItem(n+c.ending(c.base));if(v&&!localStorage.getItem(n+end))localStorage.setItem(n+end,v);}catch(e){}}); // this TV's choices, to start from
+  drop(end);var ok=tv&&!p.pin?keepOnTV(end,r.authKey):keepOpen(end,r.authKey);if(!tv&&ok)ok=keepOpen(c.ending(c.base),k);
+  if(!ok||!c.keepSub(place,p.name,p.pin)||!c.select(place))return done('This TV wouldn\'t keep the profile.');done(null);
+ });
+}
+/** Back to the main login. */
+function openMain(){var c=window.StremoninoCore;if(c.slot===c.base&&key&&!remembered())keepOpen(mine,key);return c.select(c.base);}
+/** The main login is going: so do the profiles opened from it. */
+function dropPeople(){var c=window.StremoninoCore;if(!c||!c.subs||c.slot!==c.base)return;c.subs().forEach(function(x){if(x.s.charAt(0)===c.base)drop(c.ending(x.s));});c.dropSubs(c.base);}
 /** Staying signed in: the 7 days start again each time the app opens. */
-function restore(done){var v=remembered();if(!v||key||pending)return false;key=v.key;fetchAddons(++generation,function(err,stats){if(!err)remember(true);if(err){disconnect();if(!/rejected/.test(err))try{localStorage.setItem(rememberKey,JSON.stringify(v));}catch(e){}}done(err,stats);});return true;}
+function restore(done){var tv=remembered(),v=tv||whileOpen(mine);if(!v||key||pending)return false;key=v.key;fetchAddons(++generation,function(err,stats){if(!err&&tv)remember(true);if(err){disconnect();if(!/rejected/.test(err)){if(tv)keepOnTV(mine,v.key);else keepOpen(mine,v.key);}}done(err,stats);});return true;}
 function disconnect(){forget();libraryBusy=false;generation++;pairing=false;clearTimeout(pollTimer);pollTimer=null;var x=pending;pending=null;if(x)try{x.abort();}catch(e){}key='';stats=null;window.StremoninoMedia.clearAccountAddons();if(window.StremoninoCatalogue)window.StremoninoCatalogue.clear();}
 function login(email,password,done){
  disconnect();var token=generation;
  pending=request('login',{type:'Login',email:email,password:password},function(err,result){
  if(token!==generation)return;pending=null;if(err)return done(err);
  if(!result||typeof result.authKey!=='string'||!result.authKey)return done('Stremio did not return a session key.');
- key=result.authKey;fetchAddons(token,done);
+ dropPeople();key=result.authKey;fetchAddons(token,done);
  });}
 // Official link endpoints; all requests leave the TV directly and no key enters the QR.
 var LINK='https://link.stremio.com/api/v2/';
@@ -64,7 +97,7 @@ function pair(show,done){
  function poll(code){if(token!==generation||!pairing)return;if(Date.now()>=deadline)return finish('QR code expired. Generate a new one.');
  pending=linkRequest('read?type=Read&code='+encodeURIComponent(code),function(err,d,status){
  if(token!==generation||!pairing)return;pending=null;if(Date.now()>=deadline)return finish('QR code expired. Generate a new one.');
- var result=d&&(d.result||d);if(result&&typeof result.authKey==='string'&&result.authKey){pairing=false;key=result.authKey;clearTimeout(pollTimer);pollTimer=null;fetchAddons(token,done);return;}
+ var result=d&&(d.result||d);if(result&&typeof result.authKey==='string'&&result.authKey){pairing=false;dropPeople();key=result.authKey;clearTimeout(pollTimer);pollTimer=null;fetchAddons(token,done);return;}
  if(status===429)return finish('Stremio is limiting requests. Please wait before generating another code.');
  if(err&&status!==404&&status!==410){if(++failures>=3)return finish(err);}else failures=0;
  if(status===410)return finish('QR code expired. Generate a new one.');
@@ -119,5 +152,5 @@ function nextEdit(){
  });
 }
 function refresh(done){if(!key)return done('Sign in first.');if(pending||pairing||libraryBusy)return done('Already connecting.');fetchAddons(++generation,done);}
-window.StremoninoAccount={login:login,pair:pair,cancelPair:cancelPair,refresh:refresh,pull:pull,disconnect:disconnect,restore:restore,remember:remember,libraryChange:libraryChange,edit:edit,state:function(){return {connected:!!key,busy:!!pending||pairing||libraryBusy,pairing:pairing,remembered:!!remembered(),stats:stats};}};
+window.StremoninoAccount={login:login,pair:pair,cancelPair:cancelPair,refresh:refresh,pull:pull,disconnect:disconnect,people:people,openPerson:openPerson,openMain:openMain,dropPeople:dropPeople,restore:restore,remember:remember,libraryChange:libraryChange,edit:edit,state:function(){return {connected:!!key,busy:!!pending||pairing||libraryBusy,pairing:pairing,remembered:!!remembered(),stats:stats};}};
 }());

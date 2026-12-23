@@ -3,12 +3,23 @@
 function read(k,d){try{return JSON.parse(localStorage.getItem(k))||d;}catch(e){return d;}}
 function save(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true;}catch(e){return false;}}
 var slot=String(read('stw-slot','1'));
-if(!/^[1-4]$/.test(slot))slot='1';
-var suffix=slot==='1'?'':'-profile-'+slot;
+// A place on this TV: "1" to "4" each have their own sign-in; "1-<id>" is one of Stremio's profiles on sign-in 1.
+var PLACE=/^([1-4])(?:-([A-Za-z0-9_-]{4,64}))?$/;
+if(!PLACE.test(slot))slot='1';
+/** The Stremio profiles opened on this TV: [{s: place, name, pin}]. */
+function subs(){var a=read('stw-subs',[]);return Array.isArray(a)?a.filter(function(x){return x&&PLACE.test(x.s)&&typeof x.name==='string';}):[];}
+function sub(s){return subs().filter(function(x){return x.s===String(s);})[0]||null;}
+function keepSub(s,name,pin){return save('stw-subs',subs().filter(function(x){return x.s!==s;}).concat([{s:s,name:String(name).slice(0,24),pin:!!pin}]));}
+function dropSubs(base){save('stw-subs',subs().filter(function(x){return x.s.charAt(0)!==base||x.s.length===1;}));}
+function ending(s){return s==='1'?'':'-profile-'+s;}
+/** One with a PIN is only open until the app closes: after that, back to the main login. */
+(function(){var x=sub(slot),live=false;try{live=!!window.sessionStorage.getItem('stremonino-web-open-session-v1'+ending(slot));}catch(e){}if(slot.length>1&&(!x||x.pin&&!live)){slot=slot.charAt(0);save('stw-slot',slot);}}());
+var base=slot.charAt(0);
+var suffix=ending(slot);
 window.StremoninoSuffix=suffix;
-function profile(i){var s=read('stw-name-'+i,'');return typeof s==='string'&&s.trim()?s.slice(0,24):'Profile '+i;}
-function select(i){return /^[1-4]$/.test(String(i))&&save('stw-slot',String(i));}
-function rename(s){return !!s.trim()&&save('stw-name-'+slot,s.trim().slice(0,24));}
+function profile(i){var x=sub(i);if(x)return x.name;var s=read('stw-name-'+i,'');return typeof s==='string'&&s.trim()?s.slice(0,24):'Profile '+i;}
+function select(i){return PLACE.test(String(i))&&save('stw-slot',String(i));}
+function rename(s){return !!s.trim()&&save('stw-name-'+base,s.trim().slice(0,24));}
 var options={limit:[0,1080,720,2160],size:[0,2,5,10,20,40],binge:['Off','Ask','Auto'],follow:['Manual','On playback'],theme:['Amber','Ocean','Forest','Rose'],clock:['Off','On'],scale:[100,125,150,80],skip:[0,30,60,90,120],fit:['Fit','Fill','Stretch'],intros:['Off','On'],slide:['Auto','On','Off']};
 var prefs=read('stw-options'+suffix,{});
 if(typeof prefs!=='object'||Array.isArray(prefs))prefs={};
@@ -132,5 +143,5 @@ function applyCode(raw){
  if(!portable.every(function(k,i){var value=options[k][Number(s.charAt(i+2))];if(value===undefined)return false;next[k]=value;return true;}))return false;
  if(!save('stw-options'+suffix,next))return false;prefs=next;return true;
 }
-window.StremoninoCore={subtitles:subtitles,wrong:function(video,x){return B.wrong(video,said(x));},types:TYPES,kind:kind,typeKey:typeKey,video:video,verdict:verdict,sees:sees,breaks:breaks,report:report,minutes:minutes,mbps:mbps,ceiling:ceiling,heavy:heavy,marks:marks,mark:mark,unmark:unmark,code:code,applyCode:applyCode,profile:profile,slot:slot,select:select,rename:rename,get:get,set:set,step:step,release:release,out:out,silent:silent,blind:blind,summary:summary,language:language,cycle:cycle,groups:groups,list:list,has:has,toggle:toggle,size:size,rank:rank,matches:matches,languages:Object.keys(languages)};
+window.StremoninoCore={subtitles:subtitles,wrong:function(video,x){return B.wrong(video,said(x));},types:TYPES,kind:kind,typeKey:typeKey,video:video,verdict:verdict,sees:sees,breaks:breaks,report:report,minutes:minutes,mbps:mbps,ceiling:ceiling,heavy:heavy,marks:marks,mark:mark,unmark:unmark,code:code,applyCode:applyCode,profile:profile,slot:slot,base:base,ending:ending,sub:sub,subs:subs,keepSub:keepSub,dropSubs:dropSubs,select:select,rename:rename,get:get,set:set,step:step,release:release,out:out,silent:silent,blind:blind,summary:summary,language:language,cycle:cycle,groups:groups,list:list,has:has,toggle:toggle,size:size,rank:rank,matches:matches,languages:Object.keys(languages)};
 }());

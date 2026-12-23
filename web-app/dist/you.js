@@ -2,7 +2,7 @@
 'use strict';
 // You, as Modern shows it on a stick: its sections down the left, the lit one's settings on the right.
 var kit=window.StremoninoKit,el=kit.el,make=kit.make,core=window.StremoninoCore,media=window.StremoninoMedia,account=window.StremoninoAccount,carry=window.StremoninoCarry,queue=window.StremoninoQueue,cat=window.StremoninoCatalogue,personal=window.StremoninoPersonal,ask=window.StremoninoAsk.ask;
-var VERSION='Stremonino Web 4.8',LAB='https://stremonino-vidaa-lab.foxyhamster32.chatgpt.site/media/',TEST={id:'tt0111161',name:'The Shawshank Redemption'};
+var VERSION='Stremonino Web 4.9',LAB='https://stremonino-vidaa-lab.foxyhamster32.chatgpt.site/media/',TEST={id:'tt0111161',name:'The Shawshank Redemption'};
 var home=el('youHome'),tabsBox=el('youTabs'),pane=el('youPane'),on=false,tab='Logins',inside=false,at=0,tabs=[],stops=[],spots=Object.create(null),status='',pairing=null,sure='',health=null,round=0,timer=null;
 function app(){return window.StremoninoApp;}
 function ui(){return window.StremoninoTitle;}
@@ -12,7 +12,7 @@ function look(){
  document.body.setAttribute('data-theme',core.get('theme'));document.documentElement.style.setProperty('--cc-size',core.get('scale')+'%');var d=new Date(),who=name(core.slot);
  el('whoName').textContent=who;el('whoLetter').textContent=who.charAt(0).toUpperCase();el('tvClock').textContent=core.get('clock')==='On'?d.getHours()+':'+('0'+d.getMinutes()).slice(-2):'';
 }
-function name(i){var n=core.profile(i);return /^Profile \d$/.test(n)&&String(i)===String(core.slot)?'Stremonino':n;}
+function name(i){var n=core.profile(i);return /^Profile \d$/.test(n)&&String(i)===core.base?'Stremonino':n;}
 // ── Lines ──────────────────────────────────────────────────────────────
 function add(node){pane.appendChild(node);return node;}
 function stop(b,id,act){b.setAttribute('data-id',id);b.onclick=act;b.onfocus=function(){at=stops.indexOf(b);inside=true;spots[tab]=at;if(sure&&sure!==id){sure='';setTimeout(draw,0);}var y=b.offsetTop,to=pane.scrollTop,v=pane.clientHeight;if(at===0)to=0;else if(y<to+80)to=y-80;else if(y+b.offsetHeight>to+v-80)to=y+b.offsetHeight-v+80;kit.move(pane,'scrollTop',Math.max(0,Math.min(to,pane.scrollHeight-v)));};stops.push(b);return b;}
@@ -41,25 +41,45 @@ function email(){
  ask({title:'Your Stremio email',value:'',ok:'Next',most:254},function(mail){mail=mail.trim();if(!mail)return;setTimeout(function(){ask({title:'Your Stremio password',line:'For '+mail+'. It goes to Stremio only, and isn\'t kept.',secret:true,ok:'Sign in',most:512},function(pass){if(!pass)return;status='Signing in…';account.login(mail,pass,result);draw();});},0);});
 }
 function drawLogins(){
- var s=account.state(),lib=cat.libraryState();
+ var s=account.state(),lib=cat.libraryState(),here=core.sub(core.slot);if(s.connected||here)drawFolk();
  if(s.connected){
-  line('Stremio account',s.busy?'loading…':lib==='unavailable'?'signed in, but your lists didn\'t load':'signed in ✓'+(s.stats?'  ·  '+s.stats.total+' add-on'+(s.stats.total===1?'':'s'):''));
-  toggle('Stay signed in on this TV',s.remembered,function(){var want=!s.remembered,ok=account.remember(want);status=!ok?'This TV wouldn\'t keep the sign-in.':want?'Anyone using this TV can open your account here. It\'s kept until you sign out, or the app isn\'t opened for a week.':'';draw();});
-  line('Refresh your add-ons and lists','',function(){status='Refreshing…';account.refresh(function(err){status=err||'Refreshed ✓';draw();});draw();});
-  twice('out','Sign out of this TV','',function(){carry.forget();account.disconnect();status='Signed out.';draw();});
+  line(here?here.name:'Stremio account',s.busy?'loading…':lib==='unavailable'?'signed in, but your lists didn\'t load':'signed in ✓'+(s.stats?'  ·  '+s.stats.total+' add-on'+(s.stats.total===1?'':'s'):''));
+  if(here&&here.pin)note('This profile has a PIN, so it\'s asked for each time, and the app opens as the main login.');
+  else toggle('Stay signed in on this TV',s.remembered,function(){var want=!s.remembered,ok=account.remember(want);status=!ok?'This TV wouldn\'t keep the sign-in.':want?'Anyone using this TV can open your account here. It\'s kept until you sign out, or the app isn\'t opened for a week.':'';draw();});
+  line('Refresh your add-ons and lists','',function(){status='Refreshing…';folk=null;account.refresh(function(err){status=err||'Refreshed ✓';draw();});draw();});
+  if(here)twice('out','Take '+here.name+' off this TV','back to the main login',function(){carry.forget();account.disconnect();core.select(core.base);window.location.reload();});
+  else twice('out','Sign out of this TV',core.subs().some(function(x){return x.s.charAt(0)===core.base;})?'and its profiles':'',function(){carry.forget();account.dropPeople();account.disconnect();folk=null;status='Signed out.';draw();});
+ }else if(here){
+  note(here.name+' isn\'t open. Choose it above to open it again.');line('Back to the main login','',function(){account.openMain();window.location.reload();},{hot:true,more:true});
  }else if(s.pairing){
   var box=make('div','y-qr'),c=make('canvas'),t=make('div');box.appendChild(c);t.appendChild(make('strong','','Scan this with your phone'));t.appendChild(make('p','','Then approve it on Stremio\'s page, signed in to your account there.'));if(pairing&&pairing.code)t.appendChild(make('p','y-code',pairing.code));box.appendChild(t);add(box);
   if(pairing&&pairing.url)try{window.StremoninoQR(c,pairing.url);}catch(e){status='Couldn\'t draw the code. Use your email instead.';}else c.style.visibility='hidden';
   line('Cancel','',function(){account.cancelPair();pairing=null;status='';draw();});
  }else{
-  note('Sign in with the Stremio account you use on your phone and Fire Stick. Your Basket, rows and Continue watching come with it.');
+  note('Sign in with the Stremio account you use on your phone and Fire Stick. Your Basket, rows and Continue watching come with it, and so do its profiles.');
   line('Sign in with your phone','QR code',phone,{hot:true,more:true});line('Sign in with email and password','',email,{more:true});
  }
  if(status)note(status,'amber');
- head('Profiles on this TV');var row=add(make('div','y-people'));
- [1,2,3,4].forEach(function(i){var here=String(i)===core.slot,n=name(i),b=make('button','y-person t'+i+(here?' here':'')),r=make('span','y-ring',n.charAt(0).toUpperCase());b.appendChild(r);b.appendChild(make('span','',n));stop(b,'p'+i,function(){if(here){say('You\'re using '+n);return;}if(account.state().busy){say('One moment: your account is still loading');return;}if(core.select(i))window.location.reload();else say('This TV wouldn\'t switch');});row.appendChild(b);});
- line('Rename '+name(core.slot),'',function(){ask({title:'Name for this profile',value:/^Profile \d$/.test(core.profile(core.slot))?'':core.profile(core.slot),most:24,ok:'Save'},function(v){if(v.trim()&&!core.rename(v))say('This TV wouldn\'t keep the name');look();draw();});},{more:true});
- note('Each has its own sign-in and settings. Anyone using this TV can switch between them.');
+ head('Other sign-ins on this TV');var row=add(make('div','y-people'));
+ [1,2,3,4].forEach(function(i){circle(row,i,name(i),String(i)===core.base,'p'+i,function(){if(String(i)===core.slot){say('You\'re using '+name(i));return;}if(busy())return;if(String(i)===core.base?account.openMain():core.select(i))window.location.reload();else say('This TV wouldn\'t switch');});});
+ line('Rename '+name(core.base),'',function(){ask({title:'Name for this sign-in',value:/^Profile \d$/.test(core.profile(core.base))?'':core.profile(core.base),most:24,ok:'Save'},function(v){if(v.trim()&&!core.rename(v))say('This TV wouldn\'t keep the name');look();draw();});},{more:true});
+ note('For a different Stremio account. Anyone using this TV can switch between them.');
+}
+function busy(){if(account.state().busy)say('One moment: your account is still loading');return account.state().busy;}
+function circle(row,n,label,here,id,act){var b=make('button','y-person t'+((n-1)%4+1)+(here?' here':'')),r=make('span','y-ring',label.charAt(0).toUpperCase());b.appendChild(r);b.appendChild(make('span','',label));stop(b,id,act);row.appendChild(b);}
+// Who's on this Stremio sign-in: asked for once when Logins opens, and again after a refresh.
+var folk=null,folkBad='',asking=false;
+function drawFolk(){
+ if(!folk&&!asking&&!folkBad){asking=true;account.people(function(err,list){asking=false;folkBad=err||'';folk=list||null;if(on&&tab==='Logins')draw();});}
+ if(!folk){if(folkBad)note('Couldn\'t get the profiles on this sign-in: '+folkBad);return;}
+ if(folk.length<2){note('Profiles you add to this login on your phone or Fire Stick show here.');return;}
+ head('Profiles on this login');var row=add(make('div','y-people'));
+ folk.forEach(function(p,i){var at=p.main?core.base:core.base+'-'+p.id;circle(row,i+1,p.name,at===core.slot,'f'+p.id,function(){
+  if(at===core.slot&&account.state().connected){say('You\'re using '+p.name);return;}if(busy())return;
+  if(p.main){account.openMain();window.location.reload();return;}
+  function go(pin){say('Opening '+p.name+'…');account.openPerson(p,pin,function(err){if(err)say(err);else window.location.reload();});}
+  if(p.pin)ask({title:'PIN for '+p.name,value:'',secret:true,most:8,ok:'Open'},function(v){if(v.trim())go(v.trim());});else go('');
+ });});
 }
 // ── The other sections ─────────────────────────────────────────────────
 function shared(key,want){say('Saving…');account.edit('setting',{id:'settings',type:'movie',name:'Settings'},{key:key,on:want},function(err){say(err||'Saved for all your devices');draw();});}
@@ -139,7 +159,7 @@ function key(k){
  return false;
 }
 function refocus(){if(!on)return false;if(!tabs.length)draw();return inside&&stops.length?(stops[Math.min(at,stops.length-1)].focus(),true):focusTab();}
-function show(focus){on=true;home.hidden=false;sure='';draw();if(focus)focusTab();}
+function show(focus){on=true;folkBad='';home.hidden=false;sure='';draw();if(focus)focusTab();}
 function hide(){if(account.state().pairing){account.cancelPair();pairing=null;}on=false;home.hidden=true;status='';sure='';}
 look();setInterval(look,30000);
 setTimeout(function(){if(account.restore(function(err){status=err?'Couldn\'t sign in just now: '+err:'';if(err)say('Couldn\'t reach your Stremio account: '+err);draw();}))draw();},0);
