@@ -29,3 +29,6 @@ for(const f of ['app','player','you'])for(const m of fs.readFileSync('dist/'+f+'
 console.log('PASS: profile isolation and migration, queues, ranking, limits, group preference, language and UI references');
 assert(c.mark('tt1234567:1:1',123.5));assert(c.mark('tt1234567:1:1',124));assert.equal(c.marks('tt1234567:1:1').length,1);assert(!c.mark('https://example.invalid/key',10));assert(c.unmark('tt1234567:1:1',124));assert.equal(c.marks().length,0);
 const code=c.code();assert(/^W2\d{6}$/.test(code));assert(!c.applyCode('W2999999'));assert.equal(c.code(),code);assert(c.applyCode('W2000000'));assert.equal(c.get('limit'),0);assert(c.applyCode(code));assert.equal(c.get('limit'),1080);assert.equal(c.groups(),'Green');
+// Up to 1080p, a copy that's heavy on the TV's memory gives way to a lighter one, even a better-looking one.
+{c.set('size',0);c.set('limit',0);c.groups('');const f=(url,gb,src)=>({url,provider:'x',quality:1080,name:'1080p '+src+' H.264 '+gb+' GB',desc:''}),r=[f('remux',30,'BluRay REMUX'),f('disc',18,'BluRay'),f('web',7,'WEB-DL')];assert.equal(c.rank(r,null,128)[0].url,'web');assert.equal(c.rank(r.slice(0,2),null,128)[0].url,'disc');assert(c.heavy(r[0],128)&&!c.heavy(r[2],128));}
+console.log('memory: ok');

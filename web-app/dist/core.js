@@ -71,8 +71,11 @@ function minutes(s){var t=String(s||'').toLowerCase(),h=/(\d+)\s*h/.exec(t),n=/(
 function mbps(x,mins){return mins>0?size(x)*8590/(mins*60):0;}
 /** What this TV was last seen struggling above: kept a fortnight, as it may only have been a bad night. */
 function ceiling(v){if(v>0)save('stw-heavy',{v:Math.max(4,Math.round(v*10)/10),at:Date.now()});var h=read('stw-heavy',{});return h&&h.v>0&&Date.now()-h.at<1209600000?h.v:0;}
+// A browser holds part of the film in memory: 30 Mb/s takes twice the room of 6, and a TV closes an app that takes too
+// much. So up to 1080p a copy past EASY gives way to a lighter one; what this TV was seen to struggle with lowers it further.
+var EASY=12;
 /** Too much for a TV's browser to keep up with for a whole film. */
-function heavy(x,mins){var r=mbps(x,mins),c=ceiling();return r>25||c>0&&r>c;}
+function heavy(x,mins){var r=mbps(x,mins),c=ceiling();return r>(x.quality>1080?25:18)||c>0&&r>c;}
 /**
  * What the picture asks of the decoder. A type is found in a release's words, easiest first; one that breaks up
  * rules out the harder ones after it in its family unless they've been seen to work. Another type is another line
@@ -110,7 +113,7 @@ function device(x){return {known:true,fourK:true,hdr10:verdict('hdr')==='yes',do
 var DOUBT={dv:130,hdr:25,ten:10,hevc:6,av1:20};
 function tv(x,mins){
  var v=sees(x),r=mbps(x,mins),c=ceiling(),n=v==='no'?400:v==='yes'?0:DOUBT[kind(x)]||0;if(silent(x))n+=160;if(blind(x)&&v!=='yes')n+=300;
- if(x.quality>1080)n+=r?Math.max(0,r-20)*6:60;else if(!r&&said(x).source==='REMUX')n+=80;if(c&&r>c)n+=60+(r-c)*8;return n;
+ if(x.quality>1080)n+=r?Math.max(0,r-20)*6:60;else if(!r&&said(x).source==='REMUX')n+=80;if(c&&r>c)n+=60+(r-c)*8;if(!(x.quality>1080)&&r>EASY)n+=(r-EASY)*5;return n;
 }
 function rank(items,prior,mins){
  mins=mins||110;var seen=Object.create(null),fav=groups().toLowerCase().split(',').map(function(x){return x.trim();}).filter(Boolean);

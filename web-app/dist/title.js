@@ -177,10 +177,11 @@ function play(best){var t=target();if(t.kind==='none'||!loaded&&m.type==='series
 /** After [c], the episode that was playing (by now it may be marked watched, so not worked out from that). */
 function nextContext(c){var v=c&&find(c.id)||target().video,n=v&&after(v);if(!n)return null;picked=n.id;season=String(n.season);drawTop();drawSeasons();drawCards();return context(n);}
 // ── Opening, closing and the remote ────────────────────────────────────
-function open(title,from,video){
+/** [now]: play it as soon as the page knows what to play. */
+function open(title,from,video,now){
  token++;var mine=token;m=title;origin=from||null;failed=false;loaded=title.type==='movie';groups={};seasons=[];picked='';lit='';at='play';act=0;card=0;finding=null;busy=false;
  showEpisodes(false);el('tEpisodes').hidden=true;page.classList.remove('has-episodes');page.hidden=false;drawTop();el('tPlay').focus();
- app().full(title,function(data,bad){if(token!==mine)return;var keep=m;m=data;if(!m.year&&keep.year)m.year=keep.year;loaded=true;failed=!!bad;if(video&&find(video)){var t=target();if(!t.video||t.video.id!==video)picked=video;}drawTop();if(m.type==='series')drawEpisodes();if(document.activeElement===document.body)refocus();early();});
+ app().full(title,function(data,bad){if(token!==mine)return;var keep=m;m=data;if(!m.year&&keep.year)m.year=keep.year;loaded=true;failed=!!bad;if(video&&find(video)){var t=target();if(!t.video||t.video.id!==video)picked=video;}drawTop();if(m.type==='series')drawEpisodes();if(document.activeElement===document.body)refocus();if(now&&!failed)play(true);else early();});
 }
 function close(){token++;clearTimeout(soon);if(panel)closePanel();page.hidden=true;m=null;return origin;}
 function refocus(){if(page.hidden||!m)return;if(panel){(panelBox.querySelector('.main')||panel.buttons[0]).focus();return;}if(at==='cards'&&el('tCards').children[card]){el('tCards').children[card].focus();return;}if(at==='acts'&&el('tActs').children[act]){el('tActs').children[act].focus();return;}at='play';showEpisodes(false);el('tPlay').focus();}

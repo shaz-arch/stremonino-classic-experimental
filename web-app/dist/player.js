@@ -106,7 +106,7 @@ function start(item){
  clearInterval(ticker);ticker=setInterval(tick,500);
  if(ctx&&ctx.type==='series'&&!ctx.demo&&skips)skips.find(ctx.id,function(a){if(serial===mine&&ui){ui.segs=a;draw();}});draw();
 }
-function clearMedia(){keepSmooth();clearTimeout(startTimer);clearTimeout(commitTimer);clearInterval(ticker);ticker=null;serial++;active=null;ui=null;dropFile();try{video.pause();video.removeAttribute('src');video.load();}catch(e){}}
+function clearMedia(){keepSmooth();dropLive();clearTimeout(startTimer);clearTimeout(commitTimer);clearInterval(ticker);ticker=null;serial++;active=null;ui=null;dropFile();try{video.pause();video.removeAttribute('src');video.load();}catch(e){}}
 /** It wouldn't play: once more from the same spot if it had been, then the next best, then your choice. */
 function broke(text){
  if(mode!=='player'||!active)return;clearTimeout(startTimer);var item=active,at=video.currentTime||lastSaved;
@@ -156,7 +156,7 @@ function note(t){el('pNote').textContent=t;clearTimeout(noteTimer);noteTimer=set
 function showBar(){if(!ui)return;ui.visible=true;ui.shownAt=Date.now();draw();}
 // ── Every half second ──────────────────────────────────────────────────
 function tick(){
- if(mode!=='player'||!ui)return;var now=Date.now(),t=video.currentTime,d=length(),paused=video.paused&&started;smooth(now,t,paused);
+ if(mode!=='player'||!ui)return;var now=Date.now(),t=video.currentTime,d=length(),paused=video.paused&&started;smooth(now,t,paused);if(!paused)noteLive(now);
  if(started&&!paused&&Math.abs(t-lastSaved)>=20)save(false);keepUp(now,t,paused);if(!ui||mode!=='player')return;
  if(ui.undo!==null&&now>ui.undoUntil)ui.undo=null;
  if(ui.visible&&started&&!paused&&ui.target===null&&!ui.choosing&&now-ui.shownAt>4500)ui.visible=false;
@@ -185,6 +185,27 @@ function smoothWord(){var s=ui&&ui.smooth;return !s||s.secs<20?'measuring…':!s
 function keepSmooth(){
  var s=ui&&ui.smooth;if(!s||s.secs<20||!real())return;
  try{localStorage.setItem('stw-smooth',JSON.stringify({name:ctx.title+(code()?' '+code():''),what:core.summary(active),mbps:Math.round(core.mbps(active,mins())*10)/10,secs:Math.round(s.secs),all:s.all,lost:s.lost,worst:s.worst,late:s.late,stops:s.stops,w:video.videoWidth,h:video.videoHeight}));}catch(e){}
+}
+// ── If the TV closes the app mid-film ──────────────────────────────────
+// A TV short of memory just shuts it, with no warning to the page. So a note is kept while a film plays and thrown
+// away when it ends in any ordinary way: one still here next time means it was cut short.
+var LIVE='stw-live'+(window.StremoninoSuffix||''),liveAt=0;
+function noteLive(now){
+ if(now-liveAt<10000||!real()||!started)return;liveAt=now;
+ try{localStorage.setItem(LIVE,JSON.stringify({at:now,id:ctx.id,meta:ctx.metaId,type:ctx.type,name:ctx.title,code:code(),t:video.currentTime,mbps:Math.round(core.mbps(active,mins())*10)/10,what:core.summary(active)}));}catch(e){}
+}
+function dropLive(){liveAt=0;try{localStorage.removeItem(LIVE);}catch(e){}}
+/** At the start: offers the film that was cut short, in a lighter copy. The TV switched off looks the same, so it asks. */
+function cutShort(){
+ var x=null,tries=0;try{x=JSON.parse(localStorage.getItem(LIVE)||'null');}catch(e){}dropLive();
+ if(!x||!x.meta||Date.now()-x.at>1200000||!(x.t>30))return;
+ (function ready(){
+  if(mode)return;var a=window.StremoninoAccount;if(a&&a.state().busy&&++tries<40){setTimeout(ready,500);return;}
+  function on(){window.StremoninoApp.open({id:x.meta,type:x.type,name:x.name},null,x.type==='series'?x.id:null,true);}
+  window.StremoninoTitle.panel(x.name+(x.code?' '+x.code:'')+' was cut short','It had got to '+clock(x.t)+'. If the TV closed it, a lighter copy needs less of the TV\'s memory.'+(x.mbps?' That one was '+x.what+', '+x.mbps+' Mb/s.':''),[
+   {label:'Carry on with a lighter copy',main:true,go:function(){core.ceiling(x.mbps>0?Math.min(x.mbps*0.6,12):8);on();}},
+   {label:'Carry on with the same one',go:on}]);
+ }());
 }
 // ── Keeping up ─────────────────────────────────────────────────────────
 var wasBare=false;
@@ -400,6 +421,8 @@ video.addEventListener('ended',finished);
 video.addEventListener('timeupdate',function(){if(mode==='player'&&ui&&ui.loading&&started&&video.readyState>2){ui.loading=false;draw();}});
 video.addEventListener('error',function(){if(mode==='player'&&video.error&&active)broke({2:'the connection dropped',3:'the TV couldn\'t decode it',4:'this TV\'s browser can\'t play that kind of file'}[video.error.code]||'it stopped');});
 ['audioTracks','textTracks'].forEach(function(k){var l=lists(k);if(l&&l.addEventListener)l.addEventListener('addtrack',function(){if(mode==='player'&&ui){if(k==='audioTracks')pickSound();else showSubtitles();}});});
-window.addEventListener('pagehide',function(){if(mode==='player')save(false);});
-window.StremoninoPlayer={warm:warm,open:open,clip:clip,isOpen:function(){return mode!=='';}};
+window.addEventListener('pagehide',function(){if(mode==='player')save(false);dropLive();});
+// Gone to another app or input: closed from there isn't the film's doing.
+document.addEventListener('visibilitychange',function(){if(document.hidden)dropLive();});
+window.StremoninoPlayer={cutShort:cutShort,warm:warm,open:open,clip:clip,isOpen:function(){return mode!=='';}};
 }());
