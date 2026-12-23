@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Long film test</title>
+<style>
+@font-face{font-family:WebInter;src:url(fonts/inter-regular.woff) format("woff");font-weight:400}
+@font-face{font-family:WebInter;src:url(fonts/inter-bold.woff) format("woff");font-weight:700}
+@font-face{font-family:WebSpace;src:url(fonts/space-bold.woff) format("woff");font-weight:700}
+html,body{margin:0;height:100%;background:#0e0b07;color:#f4ebdd;font:20px/1.4 WebInter,Arial,sans-serif;overflow:hidden}
+#menu{position:absolute;top:0;left:0;right:0;bottom:0;padding:38px 64px;background:#0e0b07;box-sizing:border-box}
+h1{font:700 38px/1.2 WebSpace,Arial,sans-serif;margin:0 0 6px}p{margin:0;color:#b3a58e}
+#film{color:#f4ebdd;margin-bottom:22px}
+button{display:block;width:100%;box-sizing:border-box;margin:0 0 10px;padding:13px 20px;border:2px solid #2e261a;border-radius:10px;background:#1a150e;color:#f4ebdd;font:inherit;text-align:left;outline:0}
+button b{display:block;font-size:22px}button span{color:#b3a58e;font-size:18px}button:focus{border-color:#f2b53f;background:#2a1f0c}
+#means{margin:16px 0 14px;color:#f4ebdd;min-height:56px}#facts{font-size:16px}
+video{position:absolute;top:0;left:0;width:100%;height:100%;background:#000}
+#bar{position:absolute;left:0;right:0;bottom:0;padding:14px 40px;background:#120e09;font-size:18px}
+[hidden]{display:none!important}
+</style></head><body>
+<video id="v" hidden></video><div id="bar" hidden></div>
+<div id="menu"><h1>Long film test</h1><p id="film"></p>
+<button id="A"><b>1. Whole file</b><span></span></button><button id="B"><b>2. Small pieces</b><span></span></button><button id="C"><b>Choose another film</b><span>Goes back to Stremonino. This film's results are cleared when you pick a new one.</span></button>
+<p id="means"></p><p id="facts"></p></div>
+<script src="pieces.js?v=1"></script>
+<script>
+(function(){
+'use strict';
+// Plays one film two ways with nothing else on the page, and notes how far each got every few seconds: when a TV shuts
+// a page for lack of memory there's no warning, so the last note is what says when it happened.
+var FILM='stw-filmtest',RUNS='stw-filmruns',LONG=30*60,film=read(FILM),runs=read(RUNS)||{},v=el('v'),live=null,run=null,way='',timer=null,last=0,clock=0,hide=null,wrote=0,home=true;
+function el(i){return document.getElementById(i);}
+function read(k){try{return JSON.parse(localStorage.getItem(k)||'null');}catch(e){return null;}}
+function write(){try{localStorage.setItem(RUNS,JSON.stringify(runs));}catch(e){}}
+function mins(s){return s<60?Math.floor(s)+' sec':Math.floor(s/60)+' min';}
+/** What the browser really is, from what it can do: a TV's own name for itself can be made up. */
+function engine(){
+ var n=navigator.userAgent,s=document.documentElement.style,kind='MozAppearance' in s?'Firefox':'webkitAppearance' in s||'WebkitAppearance' in s?'Chrome family':'unknown',g=window,at='';
+ if(kind==='Chrome family')[[43,g.ReadableStream||g.Response&&Response.prototype&&'body' in Response.prototype],[53,g.ShadowRoot],[63,Promise.prototype&&Promise.prototype.finally],[66,g.AbortController],[69,[].flat],[71,g.globalThis],[76,Promise.allSettled],[85,''.replaceAll],[92,[].at],[98,g.structuredClone]].forEach(function(x){if(x[1])at=x[0];});
+ return kind+(at?', about version '+at+' or later':'')+'  ·  calls itself: '+n.slice(0,110);
+}
+function result(r){
+ if(!r)return 'Not run yet';var t=mins(r.ran);
+ if(r.end==='failed')return 'Couldn\'t play it: '+r.why+(r.ran>5?' (after '+t+')':'');
+ if(r.ran>=LONG)return 'Passed: '+t;
+ if(r.end==='you')return 'You stopped it at '+t+', before 30 minutes';
+ return 'Closed after '+t+(r.got?'  ·  '+r.got+' MB read':'');
+}
+function good(r){return r&&r.ran>=LONG;}function cut(r){return r&&!r.end&&r.ran<LONG;}
+function means(){
+ var a=runs.A,b=runs.B;if(b&&b.code==='blocked')return 'The small-pieces way can\'t work with this copy. '+(good(a)?'The whole file does play, so the app itself needs slimming down.':cut(a)?'If you didn\'t close test 1 yourself, films don\'t fit in this TV\'s browser.':'Run test 1 as well.');
+ if(good(a))return 'The TV can hold a whole film when nothing else is open, so the app is what needs slimming down.';
+ if(good(b))return cut(a)?'Small pieces is the way to do it: keep the app and change how it plays films.':'Small pieces works. Run test 1 to compare.';
+ if(cut(a)&&cut(b))return 'If you didn\'t close these yourself, the TV shut both. Films don\'t fit in this TV\'s browser.';
+ if(a&&a.end==='failed'||b&&b.end==='failed')return 'Something other than memory stopped a test. Send Claude a photo of this screen.';
+ return a||b?'Next, turn the TV off at the plug for 30 seconds, then run the other test.':'Turn the TV off at the plug for 30 seconds before each test. Leave each one playing for 30 minutes.';
+}
+function menu(focus){
+ home=true;el('menu').hidden=false;v.hidden=true;el('bar').hidden=true;
+ el('film').textContent=film?film.name+'  ·  '+film.what:'No film chosen yet.';
+ ['A','B'].forEach(function(k){el(k).hidden=!film;el(k).lastChild.textContent=result(runs[k]);});
+ el('means').textContent=film?means():'Choose one in Stremonino, under You › Checks › Long film test.';el('facts').textContent=engine();
+ el(film?focus||'A':'C').focus();
+}
+function note(force){
+ var s=live&&live.state?live.state():null;run.at=Math.round(v.currentTime);if(s){run.got=Math.round(s.got/1048576);run.drops=s.drops;}
+ if(force||Date.now()-wrote>4000){wrote=Date.now();write();}
+}
+function show(ms){
+ var s=live&&live.state?live.state():null,ahead=0,b=v.buffered,i;for(i=0;i<b.length;i++)if(b.start(i)<=v.currentTime&&b.end(i)>v.currentTime)ahead=b.end(i)-v.currentTime;
+ el('bar').textContent=(way==='A'?'Whole file':'Small pieces')+'  ·  played '+mins(run.ran)+(run.ran>=LONG?', passed: press Back':' of 30')+'  ·  '+Math.round(ahead)+' sec ready'+(run.stops?'  ·  stopped to load '+run.stops+'×':'')+(s?'  ·  '+run.got+' MB read'+(s.drops?', '+s.drops+' reconnects':''):'')+(run.sound===''?'  ·  no sound this TV takes':'')+(v.paused&&v.currentTime?'  ·  paused':'');
+ if(ms){el('bar').hidden=false;clearTimeout(hide);hide=setTimeout(function(){el('bar').hidden=true;},ms);}
+}
+function tick(){
+ if(!run)return;var now=Date.now(),t=v.currentTime,moved=t-last;
+ if(moved>0&&moved<5){var was=run.ran;run.ran+=moved;clock=now;run.stuck=false;if(was<LONG&&run.ran>=LONG){note(true);show(15000);}}
+ else if(!v.paused&&now-clock>1500&&!run.stuck&&run.ran>1){run.stuck=true;run.stops++;show(6000);}
+ last=t;if(!v.paused&&now-clock>60000)return stop('failed',run.ran>1?'it froze for a minute':'it never started');
+ note();if(!el('bar').hidden)show();
+}
+function stop(end,why,code){
+ if(!run)return;var k=way;note();run.end=end;run.why=why||'';run.code=code||'';delete run.stuck;write();run=null;clearInterval(timer);
+ if(live&&live.stop)live.stop();else try{v.pause();v.removeAttribute('src');v.load();}catch(e){}live=null;menu(k);
+}
+function start(k){
+ way=k;run=runs[k]={ran:0,at:0,stops:0,end:''};last=0;clock=Date.now();home=false;el('menu').hidden=true;v.hidden=false;document.activeElement.blur();
+ v.onerror=function(){var e=v.error;stop('failed','the TV\'s player gave up'+(e?' (error '+e.code+')':''));};v.onended=function(){stop('failed','the film stopped sending early');};note(true);
+ if(k==='A'){v.src=film.url;v.preload='auto';v.load();}
+ else if(!window.StremoninoPieces.able())return stop('failed','this browser is too old for it');
+ else live=window.StremoninoPieces.play(v,film.url,{ahead:20,behind:4,failed:function(t,c){live=null;stop('failed',t,c);},told:function(p,s){if(run)run.sound=s;}});
+ go();timer=setInterval(tick,500);show(12000);
+}
+function go(){var p=v.play();if(p&&p.catch)p.catch(function(e){if(run&&e&&e.name==='NotAllowedError'){el('bar').hidden=false;el('bar').textContent='Press OK to play';}});}
+el('A').onclick=function(){start('A');};el('B').onclick=function(){start('B');};el('C').onclick=function(){location.replace('./');};
+document.addEventListener('keydown',function(e){
+ var k=e.keyCode,back=k===8||k===27||k===461||k===10009;
+ if(!home){if(back)stop('you');else if(k===13||k===415||k===19||k===179){if(v.paused)go();else v.pause();clock=Date.now();show(8000);}else if(k>=37&&k<=40)show(8000);else return;e.preventDefault();return;}
+ if(back){e.preventDefault();location.replace('./');return;}
+ if(k===38||k===40){e.preventDefault();var list=['A','B','C'].map(el).filter(function(b){return !b.hidden;}),i=list.indexOf(document.activeElement)+(k===38?-1:1);if(list[i])list[i].focus();}
+});
+menu(runs.A&&!runs.B?'B':'A');
+}());
+</script></body></html>

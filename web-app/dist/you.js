@@ -2,7 +2,7 @@
 'use strict';
 // You, as Modern shows it on a stick: its sections down the left, the lit one's settings on the right.
 var kit=window.StremoninoKit,el=kit.el,make=kit.make,core=window.StremoninoCore,media=window.StremoninoMedia,account=window.StremoninoAccount,carry=window.StremoninoCarry,queue=window.StremoninoQueue,cat=window.StremoninoCatalogue,personal=window.StremoninoPersonal,ask=window.StremoninoAsk.ask;
-var VERSION='Stremonino Web 5.4',LAB='https://stremonino-vidaa-lab.foxyhamster32.chatgpt.site/media/',TEST={id:'tt0111161',name:'The Shawshank Redemption'};
+var VERSION='Stremonino Web 5.5',LAB='https://stremonino-vidaa-lab.foxyhamster32.chatgpt.site/media/',TEST={id:'tt0111161',name:'The Shawshank Redemption'};
 var home=el('youHome'),tabsBox=el('youTabs'),pane=el('youPane'),on=false,tab='Logins',inside=false,at=0,tabs=[],stops=[],spots=Object.create(null),status='',pairing=null,sure='',health=null,round=0,timer=null;
 function app(){return window.StremoninoApp;}
 function ui(){return window.StremoninoTitle;}
@@ -131,6 +131,7 @@ function drawChecks(){
  head('What this TV\'s browser says it plays');line('H.264',can('video/mp4; codecs="avc1.640028"'));line('HEVC (most 4K)',can('video/mp4; codecs="hvc1.1.6.L150.B0"')==='yes'?'yes':can('video/mp4; codecs="hev1.1.6.L150.B0"'));line('AV1',can('video/mp4; codecs="av01.0.08M.08"'));line('Dolby Digital Plus',can('audio/mp4; codecs="ec-3"'));line('MKV files',can('video/x-matroska')==='yes'?'yes':can('video/webm; codecs="vp9"')==='yes'?'not said':'no');
  head('Test the player');CLIPS.forEach(function(c){line(c[0],'',function(){window.StremoninoPlayer.clip({name:c[0],desc:'test clip',url:LAB+c[1],captions:c[2]||null,subtitles:[],test:true});},{more:true});});
  line('Play a link of your own','',function(){ask({title:'A video\'s link',line:'It starts with https://',value:'https://',most:4096,ok:'Play'},function(u){u=media.validURL(u);if(!u){say('That isn\'t a link this TV can open');return;}setTimeout(function(){window.StremoninoPlayer.clip({name:'Your link',desc:'',url:u,subtitles:[],test:true});},0);});},{more:true});
+ line('Long film test','whole file or small pieces',filmTest,{more:true});
  line('Memory this browser says the TV has',navigator.deviceMemory?navigator.deviceMemory+' GB':'not said');var cut=null;try{cut=JSON.parse(localStorage.getItem('stw-cut')||'null');}catch(e){}if(cut&&cut.name)line('Last film the TV closed',cut.name+'  ·  '+cut.what+(cut.mbps?'  ·  '+cut.mbps+' Mb/s':'')+'  ·  after '+Math.max(1,Math.round((cut.ran||0)/60))+' min');
  var last=null;try{last=JSON.parse(localStorage.getItem('stw-started')||'null');}catch(e){}
  if(last&&last.open>=0){head('The last film to start');line(last.name||'A link',last.what);line('Finding a stream',secs(last.find));line('The TV opening it',secs(last.open));line(last.under?'Waited after the count':last.from?'Getting to your place':'Getting the first pictures',secs(last.go));}
@@ -138,6 +139,23 @@ function drawChecks(){
  if(sm&&sm.secs>0){head('How smoothly the last film played');line(sm.name||'A film',sm.what);line('Size of the picture',sm.w+' × '+sm.h+(sm.mbps?'  ·  '+sm.mbps+' Mb/s':''));line('Measured for',sm.secs<90?sm.secs+' s':Math.round(sm.secs/60)+' min');
   line('Pictures skipped',sm.all?sm.lost+' of '+sm.all+'  ·  '+(sm.lost/sm.all*100).toFixed(1)+'%':'this TV doesn\'t count them');if(sm.all)line('Pictures a second',(sm.all/sm.secs).toFixed(1)+'  ·  most skipped at once '+sm.worst);line('App held up',sm.late+' time'+(sm.late===1?'':'s'));line('Stopped to load',sm.stops+' time'+(sm.stops===1?'':'s'));}
  head('This TV');twice('clear','Clear what this TV remembers playing','your account keeps its own',function(){media.clear();if(window.StremoninoRefreshContinue)window.StremoninoRefreshContinue();say('Cleared on this TV');draw();});
+}
+// ── The long film test (filmtest.html): one copy of one film, played two ways on a bare page ──
+function filmTest(){
+ var had=null,list=[],seen={};try{had=JSON.parse(localStorage.getItem('stw-filmtest')||'null');}catch(e){}
+ function go(){window.location.href='filmtest.html';}
+ if(had&&had.name)list.push({label:'Carry on with '+had.name,main:true,go:go});
+ media.list().map(function(h){return h.context;}).filter(function(c){return c.type==='movie'&&!c.demo;}).slice(0,5).concat([{id:TEST.id,type:'movie',title:TEST.name}]).forEach(function(c){
+  if(seen[c.id])return;seen[c.id]=true;list.push({label:c.title,go:function(){setTimeout(function(){testCopies(c,go);},0);}});});
+ ui().panel('Long film test','Plays one film two ways with nothing else open, to see which the TV can keep up for 30 minutes.',list);
+}
+function testCopies(c,go){
+ say('Looking for copies…');media.streams({id:c.id,type:'movie',title:c.title,metaId:c.id},function(r){
+  if(!on)return;var list=core.rank(r.streams,null).filter(function(x){return /\.mkv\b/i.test(x.file+' '+x.url+' '+x.desc)&&!(x.quality>1080);}).slice(0,6);
+  if(!list.length){say(r.streams.length?'None of its copies are 1080p MKV files. Try another film.':'No copies found. Try another film.');return;}
+  ui().panel(c.title,'Choose a copy like the ones the TV has been closing. Both tests use the same one.',list.map(function(x){var what=core.summary(x);
+   return {label:what,go:function(){try{localStorage.setItem('stw-filmtest',JSON.stringify({name:c.title,url:x.url,what:what}));localStorage.removeItem('stw-filmruns');}catch(e){say('This TV wouldn\'t keep the choice');return;}go();}};}));
+ });
 }
 /** Each link in the chain, as Health.kt. */
 function check(){
