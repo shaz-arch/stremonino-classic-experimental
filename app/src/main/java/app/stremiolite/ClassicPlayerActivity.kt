@@ -101,10 +101,22 @@ class ClassicPlayerActivity : Activity() {
     private var ticks = 0
 
     /** A subtitle file as it was fetched; [delay] ms is added to its times when it's given to the player. */
-    private class SubFile(val file: File, val mime: String, val lang: String, val label: String)
+    private class SubFile(val file: File, val mime: String, val lang: String, val label: String, val addon: String)
     private var subFiles: List<SubFile> = emptyList()
     private var delay = 0L
     private var delayRun = 0
+
+    /** The subtitles to be on: a track's label, "" for the player's own choice, null for none yet decided. */
+    private var wanted: String? = null
+
+    // The times, and this sitting (see [PlayerTimes]).
+    private var hiddenTimes: Set<String> = emptySet()
+    private var keptTimes: Set<String> = emptySet()
+    private var from = -1L
+    private var watched = 0L
+    private var lastSecond = -1L
+    private var remindAfter = 0
+    private var remindEnd = -1L
 
     private lateinit var remote: PlayerRemote
 
@@ -136,6 +148,7 @@ class ClassicPlayerActivity : Activity() {
             // Found while it plays, if they weren't there at the start.
             if (remote.segments.isEmpty()) video?.let { Skips.known(it) }?.let { remote.segments = it }
             if (reconnects > 0 && steadySince > 0 && now - steadySince > 60_000) reconnects = 0
+            sitting()
             remote.tick(now)
             if (isFinishing) return
             draw()
@@ -159,6 +172,8 @@ class ClassicPlayerActivity : Activity() {
         video = intent.getStringExtra("video")
         hasNext = intent.getBooleanExtra("has_next", false)
         moments = readMoments()
+        from = intent.getLongExtra("startAt", 0L).takeIf { it > 60_000 } ?: -1L
+        prefs(this).let { p -> hiddenTimes = words(p.getString("timesHidden", "")); keptTimes = words(p.getString("timesKept", "")) }
         remote = PlayerRemote(film, Settings.autoNext(this) && !(Sleep.on && Sleep.left() == null))
 
         val view = PlayerView(this).apply {
@@ -228,6 +243,7 @@ class ClassicPlayerActivity : Activity() {
             prefs(this).edit().putString("last_report", "Opened · $audioModeUsed · waiting for tracks").apply()
             p.addListener(object : MediaPlayer.Listener {
                 override fun onTracksChanged(tracks: Tracks) {
+                    main.post { if (player === p) pickSubtitles(p) }
                     if (started) describeAudio(tracks)
                 }
 
@@ -337,7 +353,7 @@ class ClassicPlayerActivity : Activity() {
                         "ass" -> MimeTypes.TEXT_SSA
                         else -> MimeTypes.APPLICATION_SUBRIP
                     }
-                    SubFile(f, mime, sub.lang, Languages.name(sub.lang) + " · " + sub.addon + " #" + (index + 1))
+                    SubFile(f, mime, sub.lang, Languages.name(sub.lang) + " · " + sub.addon + " #" + (index + 1), sub.addon)
                 }.getOrNull()
                 if (config != null) configs += config
             }
@@ -383,13 +399,97 @@ class ClassicPlayerActivity : Activity() {
             selected.isEmpty() -> "No audio selected ($supported/$count supported)"
             else -> "Audio selected ($supported/$count supported)"
         }
+        val text = tracks.groups.filter { it.type == C.TRACK_TYPE_TEXT }.flatMap { g -> (0 until g.length).map { i ->
+            val f = g.getTrackFormat(i)
+            listOfNotNull(f.language, f.label, "forced".takeIf { f.selectionFlags and C.SELECTION_FLAG_FORCED != 0 }).joinToString(" ").ifEmpty { "unnamed" } + if (g.isTrackSelected(i)) " (selected)" else ""
+        } }
         val report = listOf(summary, audioModeUsed, ffmpeg,
-            formats.joinToString("\n").ifEmpty { "No audio formats reported" }).joinToString("\n")
+            formats.joinToString("\n").ifEmpty { "No audio formats reported" },
+            "Subtitles: " + text.joinToString(", ").ifEmpty { "none" }).joinToString("\n")
         if (report == lastAudioReport) return
         lastAudioReport = report
         prefs(this).edit().putString("last_report", report).apply()
         Log.i("ClassicPlayerAudio", report)
         if (count > 0 && selected.isEmpty()) say("no sound: this device can't play it. Try another stream")
+    }
+
+    /** Every subtitle track the player can show, with where it is, for [SubtitlePick]. */
+    private fun textTracks(p: ExoPlayer): List<Triple<SubtitlePick.Track, Tracks.Group, Int>> {
+        val langs = intent.getStringArrayListExtra("languages").orEmpty().map { androidx.media3.common.util.Util.normalizeLanguageCode(it) }
+        return p.currentTracks.groups.filter { it.type == C.TRACK_TYPE_TEXT }.flatMap { g ->
+            (0 until g.length).filter { g.isTrackSupported(it) }.map { i ->
+                val f = g.getTrackFormat(i)
+                val mime = f.sampleMimeType.orEmpty() + f.codecs.orEmpty()
+                Triple(SubtitlePick.Track(f.label.orEmpty(), f.language?.let { androidx.media3.common.util.Util.normalizeLanguageCode(it) } in langs, subFiles.firstOrNull { it.label == f.label }?.addon,
+                    f.selectionFlags and C.SELECTION_FLAG_FORCED != 0, "pgs" in mime || "vobsub" in mime || "dvbsubs" in mime), g, i)
+            }
+        }
+    }
+
+    private fun titleKey() = "subs." + (video?.substringBefore(':') ?: title)
+
+    /** Puts the right subtitles on once the tracks are known, and again if the film is reopened (new times). */
+    private fun pickSubtitles(p: ExoPlayer) {
+        if (intent.getBooleanExtra("subtitles_off", false)) return
+        val list = textTracks(p)
+        if (list.isEmpty()) return
+        val last = prefs(this).getString(titleKey(), null)
+        val first = wanted == null
+        if (first && last == "off") { wanted = ""; turnOff(p); say("subtitles are off for this title"); return }
+        val i = when (val w = wanted) {
+            null -> SubtitlePick.choose(list.map { it.first }, last)
+            "" -> return
+            else -> list.indexOfFirst { it.first.label == w }
+        }
+        if (i < 0) { if (first) wanted = ""; return }
+        val (t, g, n) = list[i]
+        wanted = t.label
+        if (!g.isTrackSelected(n)) p.trackSelectionParameters = p.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+            .clearOverridesOfType(C.TRACK_TYPE_TEXT).setOverrideForType(TrackSelectionOverride(g.mediaTrackGroup, n)).build()
+        if (first) say("subtitles: " + (t.file?.let { t.label } ?: "the video's own"))
+    }
+
+    private fun turnOff(p: ExoPlayer) {
+        p.trackSelectionParameters = p.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).clearOverridesOfType(C.TRACK_TYPE_TEXT).build()
+    }
+
+    // ---- this sitting, and the times ----------------------------------------------------------
+
+    private fun words(s: String?) = s.orEmpty().split(',').filter { it.isNotEmpty() }.toSet()
+
+    /** How long it's played since it was opened (jumps don't count), and the reminder. */
+    private fun sitting() {
+        val p = player ?: return
+        val sec = p.currentPosition / 1000
+        if (lastSecond >= 0 && p.isPlaying && sec - lastSecond in 1..2) watched += (sec - lastSecond) * 1000
+        lastSecond = sec
+        if (remindEnd in 0..watched) {
+            remindEnd = -1
+            say("$remindAfter minutes watched", 20_000)
+        }
+    }
+
+    private fun setReminder(minutes: Int) {
+        remindAfter = minutes
+        remindEnd = if (minutes == 0) -1 else (if (prefs(this).getBoolean("remindFromStart", false)) 0 else watched) + minutes * 60_000L
+    }
+
+    private fun keepTimes(hidden: Set<String>, kept: Set<String>) {
+        hiddenTimes = hidden; keptTimes = kept
+        prefs(this).edit().putString("timesHidden", hidden.joinToString(",")).putString("timesKept", kept.joinToString(",")).apply()
+    }
+
+    /** The corners: with the controls, the clock times at the top; without them, only what's kept, dimmed. */
+    private fun drawTimes(s: PlayerScreen, now: Long) {
+        val shown = remote.barShown && !panelOpen
+        if (!started || panelOpen || (!shown && keptTimes.isEmpty())) { s.times("", "", "", 1f); return }
+        val at = remote.target ?: film.position
+        val w = PlayerTimes.words(PlayerTimes.Film(at, film.length, from, watched, remindEnd, speed, now), brief = !shown)
+        val kept = if (shown) null else keptTimes
+        val top = PlayerTimes.line(w, listOf(PlayerTimes.REMIND_AT, PlayerTimes.NOW, PlayerTimes.HALF, PlayerTimes.END), hiddenTimes, kept)
+        if (shown) { s.times(top, "", "", 1f); return }
+        s.times(top, PlayerTimes.line(w, listOf(PlayerTimes.AT, PlayerTimes.LENGTH, PlayerTimes.FROM), hiddenTimes, kept),
+            PlayerTimes.line(w, listOf(PlayerTimes.REMIND, PlayerTimes.SITTING, PlayerTimes.LEFT), hiddenTimes, kept), prefs(this).getInt("timesDim", 70) / 100f)
     }
 
     private fun saveResult() {
@@ -453,7 +553,7 @@ class ClassicPlayerActivity : Activity() {
 
     // ---- what's on screen --------------------------------------------------------------------
 
-    private fun say(text: String) { noteText = text; noteUntil = System.currentTimeMillis() + 2_800; screen?.note(text) }
+    private fun say(text: String, ms: Long = 2_800) { noteText = text; noteUntil = System.currentTimeMillis() + ms; screen?.note(text) }
 
     private fun draw() {
         val s = screen ?: return
@@ -462,6 +562,7 @@ class ClassicPlayerActivity : Activity() {
         s.middle(loading.ifEmpty { null })
         if (noteUntil in 1..now) { noteUntil = 0; noteText = "" }
         s.note(noteText)
+        drawTimes(s, now)
         if (panelOpen) { s.hideBar(); s.prompt(null); s.undo(null); return }
         s.undo(r.undo?.let { "Back: return to " + PlayOutcome.clock(it) })
         val skip = r.skip
@@ -480,12 +581,12 @@ class ClassicPlayerActivity : Activity() {
         s.track.was = if (r.target != null) film.position else r.undo ?: -1
         s.track.parts = r.segments
         s.track.moments = moments.map { it.at }
-        val ends = if (length > 0) "  ·  ends " + java.text.SimpleDateFormat("HH:mm", java.util.Locale.UK).format(java.util.Date(now + ((length - at) / speed).toLong())) else ""
+        val w = PlayerTimes.words(PlayerTimes.Film(at, length, from, watched, remindEnd, speed, now), brief = false)
         s.bar(
             title,
             if (r.choosing) "choose a spot: OK plays from it, Back keeps your place" else if (!film.playing) "paused" else "",
-            PlayOutcome.clock(at), if (length > 0) PlayOutcome.clock(length) else "live",
-            if (length > 0) "-" + PlayOutcome.clock((length - at).coerceAtLeast(0)) + ends else "",
+            if (PlayerTimes.AT in hiddenTimes) "" else PlayOutcome.clock(at), if (length <= 0) "live" else if (PlayerTimes.LENGTH in hiddenTimes) "" else PlayOutcome.clock(length),
+            PlayerTimes.line(w, listOf(PlayerTimes.LEFT, PlayerTimes.FROM, PlayerTimes.SITTING, PlayerTimes.REMIND), hiddenTimes, null),
             if (r.choosing) "" else "▼ sound, subtitles and more",
         )
     }
@@ -549,12 +650,12 @@ class ClassicPlayerActivity : Activity() {
         head("Subtitles")
         val textOff = C.TRACK_TYPE_TEXT in p.trackSelectionParameters.disabledTrackTypes
         val texts = p.currentTracks.groups.filter { it.type == C.TRACK_TYPE_TEXT }
-        pick("Off", textOff || texts.none { it.isSelected }) { choose(null, 0, C.TRACK_TYPE_TEXT) }
+        pick("Off", textOff || texts.none { it.isSelected }) { chooseText(null) }
         for (g in texts) for (i in 0 until g.length) if (g.isTrackSupported(i)) {
             val f = g.getTrackFormat(i)
             val file = subFiles.firstOrNull { it.label == f.label }
             val name = file?.label ?: (listOfNotNull(f.language?.let { Languages.name(it) }, f.label).distinct().joinToString(" · ").ifEmpty { "Subtitles" } + " · in the video")
-            pick(name, !textOff && g.isTrackSelected(i)) { choose(g, i, C.TRACK_TYPE_TEXT) }
+            pick(name, !textOff && g.isTrackSelected(i)) { chooseText(g to i) }
         }
         val size = prefs.getInt("subSize", 1).coerceIn(SUB_SIZES.indices)
         step("Size", SUB_SIZES[size].first, { keep("subSize", (size - 1).coerceAtLeast(0)) }, { keep("subSize", (size + 1).coerceAtMost(SUB_SIZES.lastIndex)) })
@@ -581,6 +682,12 @@ class ClassicPlayerActivity : Activity() {
         head(if (hasNext || video?.contains(':') == true) "This episode" else "This film")
         if (hasNext) pick("Next episode") { remote.next() }
         pick("Start from the beginning") { jumpTo(0) }
+        val r = PlayerTimes.REMINDERS.indexOf(remindAfter).coerceAtLeast(0)
+        fun remind(i: Int) = setReminder(PlayerTimes.REMINDERS[i.coerceIn(PlayerTimes.REMINDERS.indices)])
+        step("Remind me after", if (remindAfter == 0) "off" else "$remindAfter min" + if (remindEnd < 0) ", done" else "", { remind(r - 1) }, { remind(r + 1) })
+        val fromStart = prefs.getBoolean("remindFromStart", false)
+        fun flip() { prefs.edit().putBoolean("remindFromStart", !fromStart).apply(); setReminder(remindAfter) }
+        step("Counting from", if (fromStart) "when you started" else "when it's set", { flip() }, { flip() })
         if (video != null) {
             pick("Save this moment (or hold OK)") { addMoment() }
             for (m in moments) pick(PlayOutcome.clock(m.at) + "  saved") { jumpTo(m.at) }
@@ -598,10 +705,33 @@ class ClassicPlayerActivity : Activity() {
         val sp = SPEEDS.indexOf(speed).coerceAtLeast(0)
         fun pace(i: Int) { speed = SPEEDS[i.coerceIn(SPEEDS.indices)]; p.setPlaybackSpeed(speed) }
         step("Speed", if (speed == 1f) "normal" else "$speed×", { pace(sp - 1) }, { pace(sp + 1) })
+
+        // The times, as in Modern: which there are, and which stay (dimmed) when the controls fade.
+        head("On screen")
+        val set = PlayerTimes.setOf(keptTimes)
+        fun turnSet(by: Int) = keepTimes(hiddenTimes, PlayerTimes.keptFor(if (set < 0) 0 else turn(PlayerTimes.SETS, set, by)))
+        step("Times kept on screen", PlayerTimes.SETS.getOrElse(set) { "your own choice" }, { turnSet(-1) }, { turnSet(1) })
+        val dim = PlayerTimes.DIMS.indexOf(prefs.getInt("timesDim", 70)).coerceAtLeast(0)
+        fun bright(i: Int) = prefs.edit().putInt("timesDim", PlayerTimes.DIMS[i.coerceIn(PlayerTimes.DIMS.indices)]).apply()
+        step("Their brightness", "${PlayerTimes.DIMS[dim]}%", { bright(dim - 1) }, { bright(dim + 1) })
+        for ((k, name) in PlayerTimes.ALL) {
+            val is_ = if (k in hiddenTimes) 2 else if (k in keptTimes) 1 else 0
+            fun put(i: Int) = keepTimes(if (i == 2) hiddenTimes + k else hiddenTimes - k, if (i == 1) keptTimes + k else keptTimes - k)
+            step(name, listOf("on", "on, kept dimmed", "off")[is_], { put((is_ + 2) % 3) }, { put((is_ + 1) % 3) })
+        }
         return out
     }
 
     private fun keep(key: String, value: Int) { prefs(this).edit().putInt(key, value).apply(); styleSubtitles(); fitPicture() }
+
+    /** Subtitles picked by you: kept for this title (and a show's other episodes). */
+    private fun chooseText(t: Pair<Tracks.Group, Int>?) {
+        val p = player ?: return
+        val track = t?.let { (g, i) -> textTracks(p).firstOrNull { it.second === g && it.third == i }?.first }
+        wanted = if (t == null) "" else track?.label ?: ""
+        prefs(this).edit().putString(titleKey(), SubtitlePick.remember(if (t == null) null else track ?: SubtitlePick.Track("", true))).apply()
+        choose(t?.first, t?.second ?: 0, C.TRACK_TYPE_TEXT)
+    }
 
     /** Uses one track, or none ([g] null). */
     private fun choose(g: Tracks.Group?, i: Int, type: Int) {
