@@ -157,5 +157,5 @@ function places(made,q,max){
  q=q.trim().toLowerCase();function same(p){return p.name.toLowerCase()===q?0:1;}
  return stable(out,function(a,b){return (a.node?0:1)-(b.node?0:1)||same(a)-same(b);}).slice(0,max||8);
 }
-window.StremoninoRows={addon:addon,arrange:arrange,find:find,parts:parts,rowAddons:rowAddons,openable:openable,searchable:searchable,isAio:isAio,typeLabel:typeLabel,coming:coming,comingLists:comingLists,byDay:byDay,SORTS:SORTS,sort:sort,genreLine:genreLine,score:score,isCollection:isCollection,group:group,places:places,stable:stable,PICKS:PICKS};
+window.StremoninoRows={addon:addon,personal:personal,arrange:arrange,find:find,parts:parts,rowAddons:rowAddons,openable:openable,searchable:searchable,isAio:isAio,typeLabel:typeLabel,coming:coming,comingLists:comingLists,byDay:byDay,SORTS:SORTS,sort:sort,genreLine:genreLine,score:score,isCollection:isCollection,group:group,places:places,stable:stable,PICKS:PICKS};
 }());

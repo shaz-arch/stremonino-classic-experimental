@@ -2,7 +2,7 @@
 'use strict';
 // You, as Modern shows it on a stick: its sections down the left, the lit one's settings on the right.
 var kit=window.StremoninoKit,el=kit.el,make=kit.make,core=window.StremoninoCore,media=window.StremoninoMedia,account=window.StremoninoAccount,carry=window.StremoninoCarry,queue=window.StremoninoQueue,cat=window.StremoninoCatalogue,personal=window.StremoninoPersonal,ask=window.StremoninoAsk.ask;
-var VERSION='Stremonino Web 5.1',LAB='https://stremonino-vidaa-lab.foxyhamster32.chatgpt.site/media/',TEST={id:'tt0111161',name:'The Shawshank Redemption'};
+var VERSION='Stremonino Web 5.2',LAB='https://stremonino-vidaa-lab.foxyhamster32.chatgpt.site/media/',TEST={id:'tt0111161',name:'The Shawshank Redemption'};
 var home=el('youHome'),tabsBox=el('youTabs'),pane=el('youPane'),on=false,tab='Logins',inside=false,at=0,tabs=[],stops=[],spots=Object.create(null),status='',pairing=null,sure='',health=null,round=0,timer=null;
 function app(){return window.StremoninoApp;}
 function ui(){return window.StremoninoTitle;}
@@ -89,6 +89,7 @@ function drawFolk(){
 }
 // ── The other sections ─────────────────────────────────────────────────
 function shared(key,want){say('Saving…');account.edit('setting',{id:'settings',type:'movie',name:'Settings'},{key:key,on:want},function(err){say(err||'Saved for all your devices');draw();});}
+function filter(v){say('Saving…');account.edit('rating',{id:'settings',type:'movie',name:'Settings'},v,function(err){say(err||'Saved for all your devices');draw();});}
 function languages(first){return first.concat(core.languages.map(function(l){return [l,l];}));}
 function drawWatching(){
  var c=media.pref('captions'),a=media.pref('audio'),ok=account.state().connected&&queue.ready(),set=queue.settings();
@@ -99,7 +100,9 @@ function drawWatching(){
  toggle('Skip intros and recaps',core.get('intros')==='On',function(){core.set('intros',core.get('intros')==='On'?'Off':'On');draw();});
  choice('Picture',{Fit:'fit the screen',Fill:'fill the screen',Stretch:'stretch'}[core.get('fit')],function(){core.cycle('fit');draw();});
  toggle('Carry on from any device',carry.on(),function(){carry.set(!carry.on());draw();});
- if(ok){head('For all your devices');toggle('Follow shows I start',set.autoFollow,function(){shared('autoFollow',!set.autoFollow);});toggle('Show watched films',!set.hideWatched,function(){shared('hideWatched',!set.hideWatched);});}
+ if(ok){head('For all your devices');toggle('Follow shows I start',set.autoFollow,function(){shared('autoFollow',!set.autoFollow);});toggle('Show watched films',!set.hideWatched,function(){shared('hideWatched',!set.hideWatched);});
+  toggle('Hide spoilers',set.hideSpoilers,function(){shared('hideSpoilers',!set.hideSpoilers);});var more=window.StremoninoMore,rule=more.rule(set.rating);
+  choice('Rating filter on rows',more.label(rule),function(){filter(more.next(set.rating));});if(rule)choice('Titles under it',rule.sort?'shown last':'left out',function(){filter({mode:rule.sort?'hide':'sort'});});}
 }
 function drawStreams(){
  head('Play best on this TV');var q=core.get('limit'),z=core.get('size');

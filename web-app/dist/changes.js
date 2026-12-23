@@ -3,13 +3,14 @@
 // Changes to the Basket's account records, as the shared core makes them (Queue.kt, CheckOut.kt,
 // Pinned.kt, Following.kt, MyLists.kt, Tiers.kt). Pure: given the records as the account has them
 // NOW, returns the ones to send. Anything it can't read safely throws, and then nothing is sent.
-var P='stremiolite:',ID={basket:P+'basket',next:P+'next',waiting:P+'waiting',following:P+'following',pinned:P+'pinned',lists:P+'mylists',tiers:P+'tiers',moments:P+'moments',settings:P+'settings'};
+var P='stremiolite:',ID={basket:P+'basket',next:P+'next',waiting:P+'waiting',following:P+'following',pinned:P+'pinned',lists:P+'mylists',tiers:P+'tiers',moments:P+'moments',settings:P+'settings',order:P+'listorder',shared:P+'sharedlists'};
 function titles(list){return P+'mylist:'+list;}
 function copy(o){return JSON.parse(JSON.stringify(o));}
 function fresh(id,type,name,now){return {_id:id,name:name,type:type,poster:'',posterShape:'poster',removed:true,temp:true,_ctime:now,_mtime:now,state:{lastWatched:now,timeWatched:0,timeOffset:0,overallTimeWatched:0,timesWatched:0,flaggedWatched:0,duration:0,video_id:null,watched:null,noNotif:false},behaviorHints:{defaultVideoId:null,featuredVideoId:null,hasScheduledVideos:false}};}
 function read(rec,empty){if(!rec)return empty;var v;try{v=JSON.parse(rec.name);}catch(e){v=undefined;}if(!v||typeof v!=='object'||Array.isArray(v)!==Array.isArray(empty))throw Error('Couldn\'t read that list, so nothing was changed.');return v;}
 function write(rec,id,body,now){var r=rec?copy(rec):fresh(id,'other','[]',now);r.name=JSON.stringify(body);r.removed=true;r.temp=false;r._mtime=now;return r;}
 function without(a,id){return a.filter(function(e){return !(e&&e.id===id);});}
+function named(n){n=String(n||'').trim().slice(0,40);if(!n)throw Error('A list needs a name.');return n;}
 function has(a,id){return a.some(function(e){return e&&e.id===id;});}
 function entry(t){return {id:t.id,type:t.type,name:t.name,year:String(t.year||'')};}
 function plain(t){var e=entry(t);e.name=e.name.replace(/\s*\(\d{4}[^)]*\)$/,'');return e;}
@@ -50,8 +51,24 @@ var OPS={
   var b=a.filter(function(e){return !near(e);});if(v.clear)return b.length===a.length?a:b;b.push({id:v.video+'@'+Math.round(v.at),type:'',name:t.name,year:v.day});return b.slice(-400);});}},
  // One of your shared switches; everything else in that record (private keys too) is left as it is.
  setting:{ids:[ID.settings],go:function(w,t,v,now,recs){
-  var good=v.key==='profileName'?typeof v.on==='string'&&!!v.on.trim()&&v.on.length<=40:v.key==='subLang'?typeof v.on==='number'&&v.on%1===0&&v.on>=0&&v.on<14:['autoFollow','hideWatched'].indexOf(v.key)>=0&&typeof v.on==='boolean';if(!good)throw Error('That setting can\'t be changed here.');if(!recs[ID.settings])throw Error('Your settings aren\'t on your account yet: open Stremonino on your phone once.');
+  var good=v.key==='profileName'?typeof v.on==='string'&&!!v.on.trim()&&v.on.length<=40:v.key==='subLang'?typeof v.on==='number'&&v.on%1===0&&v.on>=0&&v.on<14:['autoFollow','hideWatched','hideSpoilers'].indexOf(v.key)>=0&&typeof v.on==='boolean';if(!good)throw Error('That setting can\'t be changed here.');if(!recs[ID.settings])throw Error('Your settings aren\'t on your account yet: open Stremonino on your phone once.');
   var o=read(recs[ID.settings],{});if(o[v.key]===v.on&&v.key!=='profileName')return;o[v.key]=v.on;if(v.key==='profileName')o.profileNameAt=now;o.updated=now;w.out.push(write(recs[ID.settings],ID.settings,o,new Date(now).toISOString()));}},
+ // The rating filter: what's given of {min, where, mode} (RowRating.kt).
+ rating:{ids:[ID.settings],go:function(w,t,v,now,recs){
+  var o=read(recs[ID.settings],{});if(v.min!==undefined&&!/^\d(\.\d)?$/.test(v.min)||v.where!==undefined&&!/^[a-z,]{1,40}$/.test(v.where)||v.mode!==undefined&&['hide','sort'].indexOf(v.mode)<0)throw Error('That can\'t be changed here.');
+  if(v.min!==undefined)o['rating.min']=v.min;if(v.where!==undefined)o['rating.where']=v.where;if(v.mode!==undefined)o['rating.all']=v.mode;o.updated=now;w.out.push(write(recs[ID.settings],ID.settings,o,new Date(now).toISOString()));}},
+ // Your own lists (MyLists.kt): made, renamed or given hours, deleted; a title moved; and their places in the Basket.
+ listMake:{ids:[ID.lists],go:function(w,t,v){if(!/^[a-z0-9]{4,20}$/.test(v.id))throw Error('That list can\'t be made.');w.list(ID.lists,function(a){return a.concat([{id:v.id,type:'list',name:named(v.name),year:''}]);});}},
+ listChange:{ids:[ID.lists],go:function(w,t,v){w.list(ID.lists,function(a){if(!has(a,v.id))throw Error('That list isn\'t on your account any more.');var on=v.from>=0&&v.from<24&&v.to>=0&&v.to<=24&&v.from!==v.to;return a.map(function(e){if(!e||e.id!==v.id)return e;var b=copy(e);b.name=named(v.name);b.year=on?v.from+'-'+v.to:'';return b;});});}},
+ listDelete:{ids:function(v){return [ID.lists,titles(v.id)];},go:function(w,t,v,now,recs){if(recs[titles(v.id)])w.list(titles(v.id),function(a){return a.length?[]:a;});w.off(ID.lists,v.id);}},
+ listMove:{ids:function(v){return [titles(v.list)];},go:function(w,t,v){w.list(titles(v.list),function(a){var i=-1;a.forEach(function(e,n){if(e&&e.id===v.title)i=n;});var to=i+v.by;if(i<0||to<0||to>=a.length)return a;var b=a.slice();b.splice(to,0,b.splice(i,1)[0]);return b;});}},
+ listPlace:{ids:[ID.order],go:function(w,t,v){w.list(ID.order,function(a){
+  var off=a.filter(function(e){return e&&e.type==='hidden';}).map(function(e){return e.id;}),first=a.map(function(e){return e.id;}).filter(function(k){return v.keys.indexOf(k)>=0;}),all=first.concat(v.keys.filter(function(k){return first.indexOf(k)<0;})),i=all.indexOf(v.key),j=i+(v.by||0);if(i<0)return a;
+  if(v.by&&j>=0&&j<all.length){all[i]=all[j];all[j]=v.key;}if(v.hide!==undefined){off=off.filter(function(k){return k!==v.key;});if(v.hide)off.push(v.key);}
+  return all.map(function(k){return {id:k,type:off.indexOf(k)>=0?'hidden':'',name:'',year:''};});});}},
+ // Which shared lists you're in (SharedLists.kt).
+ sharedKeep:{ids:[ID.shared],go:function(w,t,m){if(!m.list||!m.token)throw Error('That list can\'t be kept.');w.list(ID.shared,function(a){return a.filter(function(x){return !(x&&x.list===m.list);}).concat([{list:m.list,member:m.member,token:m.token,name:m.name,me:m.me}]);});}},
+ sharedForget:{ids:[ID.shared],go:function(w,t,v){w.list(ID.shared,function(a){var b=a.filter(function(x){return !(x&&x.list===v.list);});return b.length===a.length?a:b;});}},
  // One playlist at a time; who it's for is kept.
  playlist:{ids:[ID.tiers],go:function(w,t,tier){w.list(ID.tiers,function(a){var was=a.filter(function(e){return e&&e.id===t.id;})[0];if(!tier)return was?without(a,t.id):a;var e=entry(t);e.year=tier;if(was&&was.show)e.show=was.show;return without(a,t.id).concat([e]);});}}
 };

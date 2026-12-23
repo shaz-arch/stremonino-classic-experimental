@@ -143,7 +143,8 @@ function read(local,now){
  // Your own lists, in your order, without the hidden ones; those in their hours are "now".
  var order=entries('stremiolite:listorder'),off=Object.create(null),place=Object.create(null);order.forEach(function(e,i){place[e.id]=i;if(e.type==='hidden')off[e.id]=true;});
  var hour=new Date(now).getHours();
- out.LISTS=entries('stremiolite:mylists').map(function(e,i){var h=e.year.split('-').map(function(x){return parseInt(x,10);}),a=h[0],b=h[1],timed=a>=0&&a<=23&&b>=0&&b<=24&&a!==b,key='p:'+e.id;return {key:key,name:e.name,hours:timed?clockHour(a)+'–'+clockHour(b):'',now:timed&&(a<b?hour>=a&&hour<b:hour>=a||hour<b),at:key in place?place[key]:1000+i,items:entries('stremiolite:mylist:'+e.id).map(function(t){return item(t.id,t.type,t.name,t.year,'',t.id);})};}).filter(function(l){return !off[l.key]&&l.items.length;}).sort(function(a,b){return a.at-b.at;});
+ out.LISTS=entries('stremiolite:mylists').map(function(e,i){var h=e.year.split('-').map(function(x){return parseInt(x,10);}),a=h[0],b=h[1],timed=a>=0&&a<=23&&b>=0&&b<=24&&a!==b,key='p:'+e.id;return {key:key,id:e.id,name:e.name,hours:timed?clockHour(a)+'–'+clockHour(b):'',now:timed&&(a<b?hour>=a&&hour<b:hour>=a||hour<b),at:key in place?place[key]:1000+i,items:entries('stremiolite:mylist:'+e.id).map(function(t){return item(t.id,t.type,t.name,t.year,'',t.id);})};}).concat(memberships().map(function(m,i){var v=window.StremoninoShared&&window.StremoninoShared.view(m.list),key='s:'+m.list;
+  return {key:key,shared:m.list,name:m.name,hours:'',now:false,at:key in place?place[key]:2000+i,items:(v?v.toWatch:[]).map(function(t){var n=t.votes?t.votes+(t.votes===1?' vote':' votes'):'';return item(t.title,t.type,t.name,t.year,['added by '+t.byName,n].filter(Boolean).join(' · '),t.title,{badge:n});})};})).filter(function(l){return !off[l.key]&&l.items.length;}).sort(function(a,b){return a.at-b.at;});
  // The playlists (On repeat, My thing, Big night); a title's playlist is kept in the year field.
  var tiers=entries('stremiolite:tiers');out.PLAYLISTS=[['staple','On repeat'],['speciality','My thing'],['main','Big night'],['taster','To try']].map(function(t){return {key:'t:'+t[0],name:t[1],hours:'',now:false,items:tiers.filter(function(e){return e.year===t[0];}).reverse().map(function(e){return item(e.id,e.type,e.name,'','',e.id);})};}).filter(function(l){return l.items.length;});
  var pins=Object.create(null);out.PINNED.forEach(function(i){pins[i.titleId]=true;});
@@ -160,8 +161,17 @@ function calendar(follow,films,now){
 function billboard(f){
  var out=[],seen=Object.create(null);[['CONTINUE','CONTINUE WATCHING'],['NEXT','NEXT WATCH'],['READY','READY TO WATCH'],['WAITING','COMING BACK'],['CHECKOUT','IN CHECKOUT']].forEach(function(p){var i=f[p[0]][0];if(i&&!seen[i.titleId]){seen[i.titleId]=true;out.push({label:p[1],item:i});}});return out;
 }
+/** One of your keys, for the one service it's for. */
+function key(name){var s=body('stremiolite:settings')||{};return ['tmdbKey','mdblistKey'].indexOf(name)>=0&&typeof s[name]==='string'?s[name].trim().slice(0,600):'';}
+/** Which shared lists you're in (SharedLists.memberships). */
+function memberships(){var a=body('stremiolite:sharedlists'),seen=Object.create(null);return (Array.isArray(a)?a:[]).filter(function(m){if(!m||typeof m.list!=='string'||!m.list||typeof m.token!=='string'||!m.token||seen[m.list])return false;return seen[m.list]=true;}).map(function(m){return {list:m.list,member:text(m.member),token:m.token,name:text(m.name,40),me:text(m.me,40)};});}
+/** Your own lists, all of them, with what's on each. */
+function lists(){return entries('stremiolite:mylists').map(function(e){var h=e.year.split('-').map(function(x){return parseInt(x,10);}),a=h[0]>=0?h[0]:-1,b=h[1]>=0?h[1]:-1;return {id:e.id,name:e.name,from:a,to:b,hours:a>=0&&a<=23&&b>=0&&b<=24&&a!==b?clockHour(a)+'–'+clockHour(b):'',titles:entries('stremiolite:mylist:'+e.id)};});}
+/** Every list's key in your order, and which are hidden (MyLists.arranged). */
+function listOrder(){var o=entries('stremiolite:listorder'),all=lists().map(function(l){return 'p:'+l.id;}).concat(memberships().map(function(m){return 's:'+m.list;})),first=o.map(function(e){return e.id;}).filter(function(k){return all.indexOf(k)>=0;});
+ return {keys:first.concat(all.filter(function(k){return first.indexOf(k)<0;})),hidden:o.filter(function(e){return e.type==='hidden';}).map(function(e){return e.id;})};}
 /** The shared settings the rows need, and only those (the record holds private keys too). */
-function settings(){var s=body('stremiolite:settings')||{};return {layout:typeof s.layout==='string'?s.layout:'',hidden:Array.isArray(s.hiddenRows)?s.hiddenRows:[],hideWatched:s.hideWatched===true,autoFollow:s.autoFollow===true,name:typeof s.profileName==='string'?s.profileName:'',nameAt:Number(s.profileNameAt)||0,subLang:typeof s.subLang==='number'&&s.subLang>=0?s.subLang:-1};}
+function settings(){var s=body('stremiolite:settings')||{};return {layout:typeof s.layout==='string'?s.layout:'',hidden:Array.isArray(s.hiddenRows)?s.hiddenRows:[],hideWatched:s.hideWatched===true,autoFollow:s.autoFollow===true,hideSpoilers:s.hideSpoilers===true,rating:{min:text(s['rating.min'],10),where:text(s['rating.where'],60),mode:text(s['rating.all'],10)},ratings:{order:text(s.ratingsOrder,200),votes:s.ratingsVotes===true,percent:s.ratingsPercent===true},name:typeof s.profileName==='string'?s.profileName:'',nameAt:Number(s.profileNameAt)||0,subLang:typeof s.subLang==='number'&&s.subLang>=0?s.subLang:-1};}
 /** Spots you saved in this film or episode: [{at (seconds), day}]. */
 function moments(video){return entries('stremiolite:moments').map(function(e){var i=e.id.lastIndexOf('@');return {video:e.id.slice(0,i),at:Number(e.id.slice(i+1))/1000,day:e.year};}).filter(function(m){return m.video===video&&isFinite(m.at);}).sort(function(a,b){return a.at-b.at;});}
 /** Each folder's status, as Modern words it. */
@@ -174,5 +184,5 @@ function status(k,f){
  if(k==='CHECKOUT'){var ok=count(function(i){return i.plays;}),known=count(function(i){return i.known;});return [ok?ok+' play now':'',known-ok?(known-ok)+' to wait for':'',n-known?(n-known)+' not checked lately':''].filter(Boolean).join(' · ');}
  return plural(n,'title');
 }
-window.StremoninoQueue={settings:settings,moments:moments,set:set,absorb:absorb,known:known,title:title,left:left,clock:clock,update:update,clear:clear,ready:function(){return ready;},version:function(){return version;},read:read,billboard:billboard,status:status,keepShow:keepShow,showDates:showDates,dayKey:dayKey,dayName:dayName};
+window.StremoninoQueue={settings:settings,key:key,memberships:memberships,lists:lists,listOrder:listOrder,moments:moments,set:set,absorb:absorb,known:known,title:title,left:left,clock:clock,update:update,clear:clear,ready:function(){return ready;},version:function(){return version;},read:read,billboard:billboard,status:status,keepShow:keepShow,showDates:showDates,dayKey:dayKey,dayName:dayName};
 }());

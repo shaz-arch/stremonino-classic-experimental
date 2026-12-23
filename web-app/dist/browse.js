@@ -22,7 +22,7 @@ function where(){
 }
 /** Arranged again only when the add-ons or your arrangement changed. */
 function arrange(){
- var w=where();if(w==='loading')return;if(w==='failed'){made=null;madeFrom='';return;}var set=queue.ready()?queue.settings():{layout:'',hidden:[]},from=w+'|'+cat.stamp()+'|'+JSON.stringify([set.layout,set.hidden]);
+ var w=where();if(w==='loading')return;if(w==='failed'){made=null;madeFrom='';return;}var set=queue.ready()?queue.settings():{layout:'',hidden:[]},from=w+'|'+cat.stamp()+'|'+JSON.stringify([set.layout,set.hidden,set.rating||'']);
  if(from===madeFrom)return;var all=cat.addons();
  if(w==='yours'&&(R.comingLists(all,'movie').length||R.comingLists(all,'series').length))all=all.concat([R.coming()]);
  made=R.arrange(all,set);madeFrom=from;version++;store=Object.create(null);
@@ -74,6 +74,9 @@ function tile(m,n,named){
  b.onclick=function(){open(m,b);};b.title_=m;return b;
 }
 function note(text,act){var b=make('button','bp bp-note',text);b.onclick=act||function(){};return b;}
+/** A row's titles by the rating filter; your own lists are left as they are. */
+function sifter(e){return e&&queue.ready()&&!R.personal(e.cat)?window.StremoninoMore.rule(queue.settings().rating):null;}
+function sifted(x,e){var r=x&&x.items&&sifter(e);return r?{state:x.state,items:window.StremoninoMore.sift(x.items,r)}:x;}
 /** A row of posters, built only while it's near the remote. [src]: {state, items}; [all]: opens the whole row. */
 function posterRow(key,name,tag,src,all,entry,named){
  var s=make('section','bshelf late'+(named?' named':'')),h=make('div','bhead'),strip=make('div','bstrip');h.appendChild(make('h2','',name));if(tag)h.appendChild(make('span','bcount',tag));s.appendChild(h);s.appendChild(strip);
@@ -86,7 +89,7 @@ function posterRow(key,name,tag,src,all,entry,named){
   if(built>=r.list.length){built=-1;if(all){var b=make('button','bp bp-all');b.appendChild(make('strong','','All'));b.appendChild(make('span','',name));b.onclick=all;r.items.push(b);put(b,r.items.length-1);}}
  }
  r.fill=function(){
-  if(r.full)return;r.full=true;r.grow=null;var x=src(),had=strip.contains(document.activeElement);strip.textContent='';r.list=[];
+  if(r.full)return;r.full=true;r.grow=null;var x=sifted(src(),entry),had=strip.contains(document.activeElement);strip.textContent='';r.list=[];
   if(!x||x.state==='loading'&&!x.items)r.items=[note('Loading…')];else if(x.state==='failed')r.items=[note('Couldn\'t load this row. Press OK to try again.',function(){delete store[entry.key];load(entry);r.full=false;r.fill();})];
   else if(!x.items.length)r.items=[note('Nothing in this row right now.')];
   else{r.list=x.items;r.items=[];built=0;r.grow=grow;}
@@ -160,7 +163,7 @@ function drawList(){
  var name=e?e.name:p.name||p.title.name,line_=e?shownFrom(e.addon)+' · '+R.typeLabel(e.cat.type)+(hide?' · watched hidden':''):p.title?p.items.length?'Films in this collection: '+p.items.length:'Collection':plural(p.items.length,'title');
  top(name,line_,[chip('Back',back),chip('Sort: '+(p.sort?R.SORTS[p.sort]:p.title?'release order':p.entry?R.SORTS[0]:'best match'),function(){p.sort=(p.sort+1)%5;p.at={row:'top',item:1};draw(true);})]);
  var h=make('div','mheads');[['Title',''],['Out','c1'],['Score','c2'],['Type','c3']].forEach(function(x){h.appendChild(make('span',x[1],x[0]));});scroll.appendChild(h);
- p.lines=0;p.foot=make('p','mfoot','');scroll.appendChild(p.foot);lines(R.sort(p.items.filter(function(m){return !hide||marks[m.id]!=='watched';}),p.sort));foot();if(!p.items.length&&!p.busy&&!p.ended&&!p.error)more();
+ p.lines=0;p.foot=make('p','mfoot','');scroll.appendChild(p.foot);lines(R.sort(window.StremoninoMore.sift(p.items,sifter(e)).filter(function(m){return !hide||marks[m.id]!=='watched';}),p.sort));foot();if(!p.items.length&&!p.busy&&!p.ended&&!p.error)more();
 }
 function lines(list){
  var f=document.createDocumentFragment();list.forEach(function(m){
@@ -175,7 +178,7 @@ function more(){
  function got(err,items,sent){
   p.busy=false;var was=p.items.length;if(err){p.error=true;p.failedAt=Date.now();}else{p.sent+=sent;var fresh=items.filter(function(m){if(p.seen[m.id])return false;p.seen[m.id]=true;return true;});p.items=p.items.concat(fresh);if(!sent||!fresh.length)p.ended=true;if(p.title)p.ended=true;}
   if(!on||page!==p)return;var hide=p.entry&&queue.ready()&&queue.settings().hideWatched;
-  if(was&&!p.sort)lines(p.items.slice(was).filter(function(m){return !hide||marks[m.id]!=='watched';}));else draw(false);foot();near();
+  if(was&&!p.sort&&!(sifter(p.entry)||{}).sort)lines(window.StremoninoMore.sift(p.items.slice(was),sifter(p.entry)).filter(function(m){return !hide||marks[m.id]!=='watched';}));else draw(false);foot();near();
   if(!was&&p.items.length&&!p.moved){p.at={row:'m0',item:0};refocus();}
  }
  if(p.title)return cat.meta(p.title,function(d){var v=d&&Array.isArray(d.videos)?d.videos:[],items=v.filter(function(x){return x&&cat.validId(x.id);}).map(function(x){return {id:x.id,type:'movie',name:String(x.title||x.name||x.id),released:/^\d{4}-\d\d-\d\d/.test(x.released||'')?x.released.slice(0,10):'',year:'',rating:'',runtime:'',genres:[],description:String(x.overview||''),poster:'',background:''};});items=R.stable(items,function(a,b){var q=a.released||'9999',w=b.released||'9999';return q<w?-1:q>w?1:0;});got(!d,items,items.length);});

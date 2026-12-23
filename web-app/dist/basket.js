@@ -72,8 +72,8 @@ function calendar(label){
  weeks.forEach(function(stops,i){var r={key:'week'+i,el:s,items:stops,strip:null,byPlace:true};stops.forEach(function(b,n){b.onfocus=function(){show(b.getAttribute('data-day'));focused(r,n);};});rows.push(r);});
 }
 function icons(){
- var f=data.folders,s=make('section','bicons'),a=[['ALL','All','all',f.ALL.length],['CALENDAR','Calendar','calendar',0],['WATCHED','Watched','watched',f.WATCHED.length],['FAVOURITES','Favourites','heart',f.FAVOURITES.length]].map(function(x){
-  var b=make('button','bicon'),c=make('span','bicon-ring');c.appendChild(icon(x[2]));if(x[3])c.appendChild(make('span','bicon-n',x[3]>99?'99+':x[3]));b.appendChild(c);b.appendChild(make('span','',x[1]));b.setAttribute('data-id',x[0]);b.onclick=function(){openFolder({key:x[0],name:x[1]});};s.appendChild(b);return b;});
+ var f=data.folders,s=make('section','bicons'),a=[['ALL','All','all',f.ALL.length],['CALENDAR','Calendar','calendar',0],['WATCHED','Watched','watched',f.WATCHED.length],['FAVOURITES','Favourites','heart',f.FAVOURITES.length],['LISTS','Your lists','list',queue.lists().length+queue.memberships().length]].map(function(x){
+  var b=make('button','bicon'),c=make('span','bicon-ring');c.appendChild(icon(x[2]));if(x[3])c.appendChild(make('span','bicon-n',x[3]>99?'99+':x[3]));b.appendChild(c);b.appendChild(make('span','',x[1]));b.setAttribute('data-id',x[0]);b.onclick=function(){if(x[0]==='LISTS')manage(b);else openFolder({key:x[0],name:x[1]});};s.appendChild(b);return b;});
  addRow('icons',s,a);
 }
 function head(name,status,back){
@@ -122,18 +122,20 @@ function listRow(i,key){
  var b=make('button','brow'),im=picture(poster(i),'brow-img'),t=make('span','brow-text');b.setAttribute('data-id',i.id);b.appendChild(im);
  t.appendChild(make('strong','',i.name+(i.year?' ('+i.year+')':'')));if(i.line)t.appendChild(make('span','',i.line));b.appendChild(t);
  b.appendChild(icon(i.type==='movie'?'film':'show'));if(data.pins[i.titleId]){var p=icon('pin');p.setAttribute('class','ico amber');b.appendChild(p);}
- b.onclick=function(){if(folder&&folder.key==='CHECKOUT')decide(i,b);else open(i,b);};addRow(key,b,[b],{near:true});return b;
+ b.onclick=function(){if(folder&&folder.key==='CHECKOUT')decide(i,b);else if(folder&&folder.key.indexOf('L:s:')===0)window.StremoninoLists.item(folder.key.slice(4),i.titleId,function(){open(i,b);},b);else open(i,b);};addRow(key,b,[b],{near:true});return b;
 }
 function drawFolder(){
  var g=groupsOf(folder),total=0;var films=0;g.forEach(function(x){x[1].forEach(function(i){total++;if(i.type==='movie')films++;});});
  var h=head(folder.name,['CALENDAR','ALL','SAVED'].indexOf(folder.key)>=0||folder.key.indexOf('L:')===0?total?total+(total===1?' title':' titles'):'':queue.status(folder.key,data.folders),true);
  addRow('top',h.el,[h.button]);
- if(films&&total-films||kind||total>8&&folder.key!=='CALENDAR'){
+ var own=/^L:([ps]):(.+)$/.exec(folder.key);
+ if(own||films&&total-films||kind||total>8&&folder.key!=='CALENDAR'){
   var bar=make('section','bbar'),stops=[];
   function chip(id,text,active,act){var b=make('button','bchip'+(active?' on':''),text);b.setAttribute('data-id',id);b.onclick=act;bar.appendChild(b);stops.push(b);}
   function pick(k){return function(){kind=k;limit=LONG;draw(true);};}
   if(films&&total-films||kind){chip('k','Both',!kind,pick(''));chip('kmovie','Films · '+films,kind==='movie',pick('movie'));chip('kseries','Shows · '+(total-films),kind==='series',pick('series'));}
   if(folder.key!=='CALENDAR')chip('sort','Sort: '+['Your order','Name A–Z','Due soonest'][sort],false,function(){sort=(sort+1)%(folder.key==='WAITING'?3:2);limit=LONG;draw(true);});
+  if(own)chip('edit','Change this list',false,function(){var b=document.activeElement;if(own[1]==='p')window.StremoninoLists.options(own[2],b);else window.StremoninoLists.sharedOptions(own[2],b);});
   addRow('bar',bar,stops);
  }
  var shown=0,more=false;
@@ -146,6 +148,7 @@ function drawFolder(){
  if(!shown)scroll.appendChild(make('p','bempty',EMPTY[folder.key]||'Nothing here yet.'));
  rows.more=more;
 }
+function manage(b){window.StremoninoLists.manage(b);}
 function openFolder(go){homeSpot={row:at.row,item:at.item,top:scroll.scrollTop};folder=go;kind='';sort=0;limit=LONG;at={row:'',item:0};
  if(go.day){var n=0;groupsOf(go).some(function(x,k){if(x[2]>=go.day){at={row:'i'+k+':'+x[1][0].id,item:0};limit=Math.max(LONG,n+LONG);return true;}n+=x[1].length;return false;});}
  draw(true);}
@@ -219,7 +222,7 @@ function dates(){
  loading=true;var run=0,n=0;(function next(){if(!run&&n>=todo.length){done();return;}while(run<2&&n<todo.length){run++;(function(id){app().request('meta/series/'+id+'.json',function(err,d){run--;queue.keepShow(id,!err&&d&&d.meta||null,Date.now());setTimeout(next,30);});}(todo[n++]));}}());
 }
 setInterval(function(){if(on&&home.getClientRects().length&&Date.now()-pulledAt>300000)pull(false);},60000);
-function show(focus){on=true;home.hidden=false;held=false;if(folder&&!focus)folder=null;draw(!!focus);if(queue.ready()&&Date.now()-pulledAt>120000)pull(false);dates();}
+function show(focus){on=true;home.hidden=false;held=false;if(folder&&!focus)folder=null;draw(!!focus);if(queue.ready()&&Date.now()-pulledAt>120000)pull(false);dates();window.StremoninoShared.refresh(false,function(){changed();});}
 function hide(){on=false;home.hidden=true;folder=null;clearInterval(turner);turner=null;}
 window.StremoninoBasket={show:show,hide:hide,changed:changed,refocus:function(){if(on&&signature()){data=queue.read(window.StremoninoMedia.raw(),Date.now());if(signature()!==sign)draw(false);}return refocus();},key:key,loaded:function(){pulledAt=Date.now();}};
 }());
