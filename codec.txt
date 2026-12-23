@@ -1,0 +1,5 @@
+E/ACodec  ( 2643): [OMX.google.h264.decoder] storeMetaDataInBuffers failed w/ err -1010
+E/ACodec  ( 2643): [OMX.google.h264.decoder] storeMetaDataInBuffers failed w/ err -1010
+E/ACodec  ( 2643): [OMX.google.h264.decoder] storeMetaDataInBuffers failed w/ err -1010
+E/ACodec  ( 2643): [OMX.google.h264.decoder] storeMetaDataInBuffers failed w/ err -1010
+E/ACodec  ( 2643): [OMX.google.h264.decoder] storeMetaDataInBuffers failed w/ err -1010

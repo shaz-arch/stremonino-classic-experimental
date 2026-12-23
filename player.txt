@@ -1,0 +1,7 @@
+I/DefaultRenderersFactory( 2643): Loaded FfmpegVideoRenderer.
+I/DefaultRenderersFactory( 2643): Loaded FfmpegAudioRenderer.
+W/linker  ( 2643): libffmpegJNI.so: unused DT entry: type 0x6ffffef5 arg 0x4e84
+W/linker  ( 2643): libffmpegJNI.so: unused DT entry: type 0x6ffffffe arg 0x4e44
+W/linker  ( 2643): libffmpegJNI.so: unused DT entry: type 0x6fffffff arg 0x2
+I/ClassicPlayerAudio( 2643): FFmpeg ready
+I/ExoPlayerImpl( 2643): Release 136ec365 [AndroidXMedia3/1.5.1] [generic_x86, Android SDK built for x86, unknown, 22] [media3.common, media3.ui, media3.exoplayer, media3.decoder, media3.datasource, media3.extractor, media3.decoder.ffmpeg]

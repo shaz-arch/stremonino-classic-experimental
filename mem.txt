@@ -1,0 +1,39 @@
+Applications Memory Usage (kB):
+Uptime: 123175 Realtime: 123175
+
+** MEMINFO in pid 2643 [app.stremiolite] **
+                   Pss  Private  Private  Swapped     Heap     Heap     Heap
+                 Total    Dirty    Clean    Dirty     Size    Alloc     Free
+                ------   ------   ------   ------   ------   ------   ------
+  Native Heap    10740    10672        0        0    32768    18703    14064
+  Dalvik Heap    15907    15848        0        0    13255    12726      529
+ Dalvik Other      552      540        0        0                           
+        Stack      240      240        0        0                           
+    Other dev        5        0        4        0                           
+     .so mmap     3684      260      796        0                           
+    .apk mmap      247        0       68        0                           
+    .ttf mmap      115        0       84        0                           
+    .dex mmap     6728        0     6724        0                           
+    .oat mmap     3796        0     1316        0                           
+    .art mmap     1327      928        4        0                           
+   Other mmap      138        4       44        0                           
+      Unknown      113      112        0        0                           
+        TOTAL    43592    28604     9040        0    46023    31429    14593
+ 
+ Objects
+               Views:      116         ViewRootImpl:        1
+         AppContexts:        3           Activities:        1
+              Assets:        5        AssetManagers:        5
+       Local Binders:       18        Proxy Binders:       21
+       Parcel memory:        3         Parcel count:       12
+    Death Recipients:        0      OpenSSL Sockets:        4
+ 
+ SQL
+         MEMORY_USED:        0
+  PAGECACHE_OVERFLOW:        0          MALLOC_SIZE:        0
+ 
+ 
+ Asset Allocations
+    zip:/data/app/app.stremiolite-1/base.apk:/assets/fonts/space-bold.ttf: 56K
+    zip:/data/app/app.stremiolite-1/base.apk:/assets/fonts/inter-regular.ttf: 133K
+    zip:/data/app/app.stremiolite-1/base.apk:/assets/fonts/space-bold.ttf: 56K
